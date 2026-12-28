@@ -10,6 +10,26 @@ export interface AnalyticsInsight {
   metric?: string;
 }
 
+export type AnalyticsTab = 'summary' | 'sleep' | 'work' | 'training' | 'body' | 'activities' | 'money';
+
+export interface MoneyMonth {
+  month: string;
+  income: number;
+  // Daily plus scheduled expenses, as "Gastos del mes" in Gastos.
+  expense: number;
+  scheduledTotal: number;
+  hasIncome: boolean;
+  mixedCurrency: boolean;
+  categories: { categoryId: string | null; name: string; total: number }[];
+}
+
+export interface MoneyAnalytics {
+  currency: string;
+  month: MoneyMonth;
+  previous: MoneyMonth;
+}
+
+// Optional fields are missing from an API that has not been updated yet.
 export interface PersonalAnalyticsSummary {
   range: { from: string; to: string; days: number };
   sleep: {
@@ -44,6 +64,8 @@ export interface PersonalAnalyticsSummary {
   activities: {
     hasData: boolean;
     totalHours: number;
+    recordedDays?: number;
+    averageDayHours?: number | null;
     categories: {
       categoryId: string;
       name: string;
@@ -93,6 +115,8 @@ export interface PersonalAnalyticsSummary {
       totalReps: number;
       totalVolume: number;
     }[];
+    // null while exercises cannot be classified.
+    muscleSets?: { week: string; complete: boolean; groups: { group: string | null; sets: number }[] }[] | null;
   };
   body: {
     hasData: boolean;
@@ -114,6 +138,8 @@ export interface PersonalAnalyticsSummary {
     activityHours: number | null;
     workoutMinutes: number | null;
     weightKg: number | null;
+    workoutSessions?: number | null;
+    labeledHours?: number | null;
   }[];
   dataQuality: { warnings: AnalyticsInsight[] };
   comparison: {
@@ -123,6 +149,30 @@ export interface PersonalAnalyticsSummary {
     sleepAverageHours: number | null;
     sleepChangeHours: number | null;
     bedtimeDispersionChangeMinutes: number | null;
+    minSamples?: number;
+    workDays?: number;
+    workAverageDayHours?: number | null;
+    workChangeHours?: number | null;
+    activityDays?: number;
+    activityAverageDayHours?: number | null;
+    activityChangeHours?: number | null;
+    trainingDays?: number;
+    trainingDaysChange?: number | null;
+    weightKg?: number | null;
+    weightChangeKg?: number | null;
   };
+  goals?: {
+    week: { from: string; to: string };
+    activities: {
+      activityId: string;
+      name: string;
+      weeklyHours: number;
+      restDays: number[];
+      days: { date: string; hours: number }[];
+    }[];
+    training: { targetDays: number; restWeekdays: number[]; dates: string[] } | null;
+  };
+  // null without the finance module.
+  money?: MoneyAnalytics | null;
   insights: AnalyticsInsight[];
 }

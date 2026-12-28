@@ -147,9 +147,15 @@ export interface TrainingSettings {
   restWeekdays: number[];
 }
 
+// Same list as the API.
+export const MUSCLE_GROUPS = ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Piernas', 'Glúteos', 'Core', 'Otro'] as const;
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+
 export interface CatalogExercise {
   id: string;
   name: string;
   aliases: string[];
   recordCount: number;
+  // Absent while the server cannot store it; null = not classified.
+  muscleGroup?: MuscleGroup | null;
 }

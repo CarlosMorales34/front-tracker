@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnalyticsView } from '../../features/analytics/components/AnalyticsView';
 import { analyticsApi } from '../../features/analytics/services/analytics.api';
 import { PersonalAnalyticsSummary } from '../../features/analytics/types/analytics.types';
+import { AnalyticsRange, buildRange } from '../../features/analytics/utils/range';
 import { useAuth } from '../../features/auth/context/AuthContext';
 import { DashboardShell } from '../../shared/components/layout/DashboardShell';
 import { Spinner } from '../../shared/components/ui/Spinner';
@@ -12,7 +13,7 @@ import { Spinner } from '../../shared/components/ui/Spinner';
 export default function AnalyticsPage() {
   const router = useRouter();
   const { user, accessToken, isLoading: isAuthLoading } = useAuth();
-  const [range, setRange] = useState<'30d' | '90d'>('30d');
+  const [range, setRange] = useState<AnalyticsRange>('30d');
   const [summary, setSummary] = useState<PersonalAnalyticsSummary | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +44,9 @@ export default function AnalyticsPage() {
     loadSummary();
   }, [loadSummary]);
 
-  if (isAuthLoading || !user || isLoadingSummary) {
+  // The spinner only replaces the first load: a period change keeps the view
+  // mounted so the open tab and calendar choices survive it.
+  if (isAuthLoading || !user || (isLoadingSummary && !summary)) {
     return (
       <DashboardShell>
         <Spinner />
@@ -57,18 +60,7 @@ export default function AnalyticsPage() {
 
   return (
     <DashboardShell>
-      <AnalyticsView summary={summary} range={range} onRangeChange={setRange} />
+      <AnalyticsView summary={summary} range={range} onRangeChange={setRange} isLoading={isLoadingSummary} />
     </DashboardShell>
   );
-}
-
-function buildRange(range: '30d' | '90d'): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to.getTime());
-  from.setDate(from.getDate() - (range === '30d' ? 29 : 89));
-  return { from: toDateOnly(from), to: toDateOnly(to) };
-}
-
-function toDateOnly(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
