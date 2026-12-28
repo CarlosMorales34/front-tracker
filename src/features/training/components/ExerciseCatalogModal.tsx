@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useAuth } from '../../auth/context/AuthContext';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import { useConfirm } from '../../../shared/components/ui/ConfirmProvider';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { CatalogExercise } from '../types/workout.types';
@@ -32,6 +32,7 @@ export function ExerciseCatalogModal({ catalog, status, offline, onClose, onChan
   const target = catalog.find(ex => ex.id === targetId);
   const family = selected ? exerciseAliasFamily(selected.name) : null;
   const candidates = family ? catalog.filter(ex => ex.id !== id && exerciseAliasFamily(ex.name) === family) : [];
+  const hasUnsavedName = !saved && selected !== undefined && name.trim() !== selected.name;
   const run = async (operation: () => Promise<void>) => {
     setSaving(true); setError(null); setSaved(false);
     try { await operation(); setSaved(true); onChanged(); }
@@ -43,7 +44,7 @@ export function ExerciseCatalogModal({ catalog, status, offline, onClose, onChan
     if (!await confirm({ title: 'Unificar ejercicios', confirmLabel: 'Unificar', message: `Unificar "${selected.name}" con "${target.name}". Se conservan todos los registros y sus cargas, series y repeticiones. ¿Son el mismo ejercicio y variante?` })) return;
     await run(async () => { await exerciseCatalogApi.merge(id, targetId, accessToken); setId(targetId); setName(target.name); setTargetId(''); });
   };
-  return <Modal title="Catálogo de ejercicios" onClose={onClose}>
+  return <Modal title="Catálogo de ejercicios" onClose={onClose} hasUnsavedChanges={hasUnsavedName}>
     <div className={uiStyles.modalForm}>
       {offline && <p role="status">Puedes consultar el catálogo sin conexión. Para renombrar o unificar ejercicios, vuelve a conectarte.</p>}
       {status === 'loading' && <p role="status">Cargando catálogo…</p>}
@@ -54,7 +55,7 @@ export function ExerciseCatalogModal({ catalog, status, offline, onClose, onChan
         const exercise = catalog.find(ex => ex.id === event.target.value); setId(event.target.value); setName(exercise?.name ?? ''); setTargetId('');
       }}><option value="">Seleccionar ejercicio</option>{catalog.map(ex => <option key={ex.id} value={ex.id}>{ex.name} · {ex.recordCount} registros</option>)}</select></label>}
       {selected && <>
-        <label className={uiStyles.modalLabel}>Nombre único<input className={uiStyles.modalInput} maxLength={255} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label className={uiStyles.modalLabel}>Nombre único<input className={uiStyles.modalInput} maxLength={255} value={name} onChange={e => { setSaved(false); setName(e.target.value); }} /></label>
         <button type="button" className={uiStyles.modalPrimaryButton} disabled={offline || saving || !name.trim() || name.trim() === selected.name} onClick={() => run(() => exerciseCatalogApi.rename(id, name.trim(), accessToken))}>Guardar nombre</button>
         <p className={uiStyles.cardNote}>Otros nombres reconocidos: {selected.aliases.join(', ') || selected.name}.</p>
         {candidates.length > 0 && <label className={uiStyles.modalLabel}>Nombres posiblemente equivalentes<select className={uiStyles.modalInput} value={targetId} onChange={e => setTargetId(e.target.value)}><option value="">Revisar equivalencia</option>{candidates.map(ex => <option key={ex.id} value={ex.id}>{ex.name}</option>)}</select></label>}
@@ -64,7 +65,7 @@ export function ExerciseCatalogModal({ catalog, status, offline, onClose, onChan
       </>}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">Cambio guardado.</p>}
-      <div className={`${uiStyles.modalActions} ${styles.trainingModalActions}`}><button type="button" className={uiStyles.modalCancelButton} onClick={onClose}>Cerrar</button></div>
+      <div className={`${uiStyles.modalActions} ${styles.trainingModalActions}`}><ModalCancelButton className={uiStyles.modalCancelButton}>Cerrar</ModalCancelButton></div>
     </div>
   </Modal>;
 }

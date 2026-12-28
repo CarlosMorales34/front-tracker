@@ -13,8 +13,10 @@ function authHeaders(accessToken?: string | null): HeadersInit {
 }
 
 export const bodyProgressApi = {
-  getSummary: (accessToken?: string | null): Promise<BodyProgressSummary> =>
-    apiFetch<BodyProgressSummary>('/api/body-measurements/summary', { headers: authHeaders(accessToken) }),
+  getSummary: (accessToken?: string | null, context?: { userId: string; signal: AbortSignal }): Promise<BodyProgressSummary> =>
+    apiFetch<BodyProgressSummary>('/api/body-measurements/summary',
+      { headers: authHeaders(accessToken), signal: context?.signal },
+      context ? { timeoutMs: 8_000, offlineCacheKey: `body-summary:${context.userId}` } : undefined),
 
   listMeasurements: (from: string, to: string, accessToken?: string | null): Promise<BodyMeasurement[]> =>
     apiFetch<BodyMeasurement[]>(`/api/body-measurements?from=${from}&to=${to}`, {

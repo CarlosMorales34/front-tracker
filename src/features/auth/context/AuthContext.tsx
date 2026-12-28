@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setDraftOwner } from '../../../shared/lib/local-draft';
 import { authApi } from '../services/auth.api';
 import { userModulesApi } from '../services/user-modules.api';
 import { LoginInput, RegisterInput, User, UserModules } from '../types/auth.types';
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [modules, setModules] = useState<UserModules | null>(null);
+  // Set during render so it is ready before any child effect loads a draft.
+  setDraftOwner(user?.id ?? null);
 
   // Se resuelve aparte del user/accessToken (no viene en el JWT ni en el
   // response de login/register) para poder cambiarse después desde Ajustes

@@ -3,6 +3,29 @@ export interface DailyExpense {
   name: string;
   amount: number;
   expenseDate: string; // YYYY-MM-DD
+  // null = "Sin categoría". Falta en respuestas guardadas antes de las categorías.
+  categoryId?: string | null;
+}
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+}
+
+export interface ExpenseCategoryList {
+  // false = el servidor todavía no tiene categorías (migración pendiente).
+  available: boolean;
+  categories: ExpenseCategory[];
+}
+
+export interface SpendingByCategory {
+  month: string; // YYYY-MM
+  total: number;
+  categories: { categoryId: string | null; name: string; total: number }[];
+}
+
+export interface MonthlyTrend {
+  months: { month: string; income: number; expense: number }[];
 }
 
 export interface CreateDailyExpenseInput {

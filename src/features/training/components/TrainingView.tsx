@@ -16,6 +16,9 @@ import { ExerciseCatalogModal } from './ExerciseCatalogModal';
 import {
   CreateWorkoutInput,
   CatalogExercise,
+  CreateWorkoutExerciseInput,
+  ExerciseRecords,
+  LastExercisePerformance,
   TrainingSettings,
   TrainingStreak,
   UpdateWorkoutInput,
@@ -25,9 +28,11 @@ import {
   WorkoutRoutineInput,
 } from '../types/workout.types';
 import { formatDayLabel, formatDurationLabel, formatRepsLabel } from '../utils/workout-format';
+import { describeNewRecords } from '../utils/records';
 import styles from './training.module.css';
 import { NewWorkoutModal } from './NewWorkoutModal';
 import { NewWorkoutRoutineModal } from './NewWorkoutRoutineModal';
+import { RecordsSection } from './RecordsSection';
 import { RestDaysSettings } from './RestDaysSettings';
 import { RoutinesSection } from './RoutinesSection';
 import { WorkoutDayChipStrip } from './WorkoutDayChipStrip';
@@ -62,6 +67,9 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
   const [trainingSettings, setTrainingSettings] = useState<TrainingSettings | null>(null);
   const [isSavingRestDays, setIsSavingRestDays] = useState(false);
   const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
+  const [lastPerformance, setLastPerformance] = useState<LastExercisePerformance[] | null>(null);
+  const [records, setRecords] = useState<ExerciseRecords[]>([]);
+  const [recordNotice, setRecordNotice] = useState<string | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [failedSections, setFailedSections] = useState<string[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -71,6 +79,9 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
   const [reloadVersion, setReloadVersion] = useState(0);
   const reload = useCallback(() => setReloadVersion(version => version + 1), []);
   const catalogCreated = (exercise: CatalogExercise) => setCatalog(previous => [...previous.filter(row => row.id !== exercise.id), exercise].sort((a,b) => a.name.localeCompare(b.name)));
+
+  // Cargas que usa el formulario de entrenamiento; sus fallos se avisan dentro del modal.
+  const modalFailures = failedSections.filter(section => ['rutinas', 'catálogo', 'registros anteriores'].includes(section));
 
   const dayChips = useMemo(() => getTrainingDayChips(weekStart, includeWeekend), [weekStart, includeWeekend]);
   const dayWorkouts = useMemo(
@@ -120,6 +131,8 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
       setCatalog(data);
       setCatalogStatus('ready');
     }, () => setCatalogStatus('unavailable'));
+    read('registros anteriores', workoutApi.getLastPerformance(accessToken, context), setLastPerformance);
+    read('récords', workoutApi.getRecords(accessToken, context), setRecords);
     read('rendimiento', workoutApi.getPerformance(accessToken, context), setPerformance);
     read('racha', workoutApi.getStreak(accessToken, context), setStreak);
     read('días de descanso', workoutApi.getSettings(accessToken, context), setTrainingSettings);
@@ -147,12 +160,17 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
     if (!(error instanceof OfflineQueuedError)) throw error;
   };
 
+  // Compared with the records loaded before this save.
+  const announceRecords = (exercises: CreateWorkoutExerciseInput[]) =>
+    setRecordNotice(describeNewRecords(exercises, records, catalog));
+
   const handleSave = async (input: CreateWorkoutInput) => {
     try {
       await workoutApi.create(input, accessToken);
     } catch (error) {
       ignoreIfQueued(error);
     }
+    announceRecords(input.exercises);
     setModalOpen(false);
     reload();
   };
@@ -163,6 +181,7 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
     } catch (error) {
       ignoreIfQueued(error);
     }
+    announceRecords(input.exercises);
     setEditingWorkout(null);
     reload();
   };
@@ -181,6 +200,7 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
       }
     }
     setActionError(null);
+    setRecordNotice(null);
     reload();
   };
 
@@ -247,6 +267,7 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
         <button type="button" onClick={reload}>Reintentar</button>
       </div>}
       {actionError && <p role="alert">{actionError}</p>}
+      {recordNotice && <p role="status" className={styles.recordFlag}>{recordNotice}</p>}
       <div className={styles.workoutsHeader}>
         <div className={styles.workoutsWeekNav}>
           <button
@@ -311,6 +332,8 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
       />
       <button type="button" className={styles.addWorkoutButton} onClick={() => setCatalogOpen(true)}><PencilIcon /> Catálogo de ejercicios</button>
 
+      <RecordsSection records={records} />
+
       {performance && <WorkoutPerformanceSection performance={performance} />}
 
       <div>
@@ -321,7 +344,7 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
                 <p className={styles.workoutDateLabel}>{formatDayLabel(workout.workoutDate)}</p>
                 {workout.exercises.map((exercise) => (
                   <p key={exercise.id} className={styles.exerciseLine}>
-                    <strong>{exercise.name}</strong> · {exercise.sets}x — {formatRepsLabel(exercise.weight, exercise.reps, exercise.isBodyweight)}
+                    <strong>{exercise.name}</strong> · {exercise.sets}x — {formatRepsLabel(exercise.weight, exercise.reps, exercise.isBodyweight, exercise.setWeights)}
                   </p>
                 ))}
               </div>
@@ -361,6 +384,10 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
           onCatalogCreated={catalogCreated}
           routines={routines}
           defaultDate={selectedDayIso}
+          lastPerformance={lastPerformance}
+          records={records}
+          loadFailures={modalFailures}
+          onRetry={reload}
           onClose={() => setModalOpen(false)}
           onSave={handleSave}
         />
@@ -371,6 +398,9 @@ function TrainingViewContent({ userId, accessToken }: { userId: string; accessTo
           onCatalogCreated={catalogCreated}
           workout={editingWorkout}
           routines={routines}
+          records={records}
+          loadFailures={modalFailures}
+          onRetry={reload}
           onClose={() => setEditingWorkout(null)}
           onSave={handleSave}
           onUpdate={handleUpdate}

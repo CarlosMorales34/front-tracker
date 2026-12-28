@@ -1,4 +1,5 @@
 import { apiFetch } from '../../../shared/lib/api-client';
+import { getTodayIso } from '../../activities/utils/date-range';
 import { AcceptSuggestionInput, ActivitySuggestion, UserSuggestionSettings } from '../types/activity-suggestions.types';
 
 function authHeaders(accessToken?: string | null): HeadersInit {
@@ -22,7 +23,8 @@ export const activitySuggestionsApi = {
     apiFetch<void>(`/api/activity-suggestions/${id}/accept`, {
       method: 'POST',
       body: JSON.stringify(input),
-      headers: authHeaders(accessToken),
+      // The date it may log is judged against the device's today.
+      headers: { ...authHeaders(accessToken), 'X-Local-Date': getTodayIso() },
     }),
 
   dismiss: (id: string, accessToken?: string | null): Promise<void> =>

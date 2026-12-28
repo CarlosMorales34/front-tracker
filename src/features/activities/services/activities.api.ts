@@ -1,7 +1,8 @@
 import { apiFetch } from '../../../shared/lib/api-client';
-import {
+import type {
   Category,
   Activity,
+  ActivityGoal,
   ActivityLog,
   ActivityTimeRange,
   DailyProductivity,
@@ -9,9 +10,16 @@ import {
   RoutineType,
   RoutineTimeRange,
 } from '../types/activities.types';
+import { getTodayIso } from '../utils/date-range';
 
 function authHeaders(accessToken?: string | null): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}
+
+// The server only accepts times up to today, as the device knows it. The header
+// travels with a change queued offline.
+function dayHeaders(accessToken?: string | null): HeadersInit {
+  return { ...authHeaders(accessToken), 'X-Local-Date': getTodayIso() };
 }
 
 interface CategoryDto {
@@ -95,6 +103,25 @@ export const activitiesApi = {
       headers: authHeaders(accessToken),
     }),
 
+  // available=false while the server cannot store goals yet.
+  listGoals: (accessToken?: string | null): Promise<{ available: boolean; goals: ActivityGoal[] }> =>
+    apiFetch<{ available: boolean; goals: ActivityGoal[] }>('/api/activities/goals', {
+      headers: authHeaders(accessToken),
+    }),
+
+  // weeklyHours null removes the goal.
+  putGoal: (
+    activityId: string,
+    weeklyHours: number | null,
+    restDays: number[],
+    accessToken?: string | null,
+  ): Promise<void> =>
+    apiFetch<void>(`/api/activities/${activityId}/goal`, {
+      method: 'PUT',
+      body: JSON.stringify({ weeklyHours, restDays }),
+      headers: authHeaders(accessToken),
+    }),
+
   listActivityLogs: (from: string, to: string, accessToken?: string | null): Promise<ActivityLog[]> =>
     apiFetch<ActivityLog[]>(`/api/activity-logs?from=${from}&to=${to}`, { headers: authHeaders(accessToken) }),
 
@@ -110,7 +137,7 @@ export const activitiesApi = {
     apiFetch<{ hours: number | null; times: ActivityTimeRange[] }>(`/api/activities/${id}/log`, {
       method: 'PUT',
       body: JSON.stringify({ date: dateIso, times }),
-      headers: authHeaders(accessToken),
+      headers: dayHeaders(accessToken),
     }),
 
   listRoutines: async (accessToken?: string | null, dateIso?: string): Promise<FixedRoutine[]> => {
@@ -171,7 +198,7 @@ export const activitiesApi = {
     const result = await apiFetch<{ times: RoutineTimeRange[] }>(`/api/fixed-routines/${id}/log`, {
       method: 'PUT',
       body: JSON.stringify({ date: dateIso, times }),
-      headers: authHeaders(accessToken),
+      headers: dayHeaders(accessToken),
     });
     return result.times;
   },

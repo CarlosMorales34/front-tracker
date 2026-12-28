@@ -15,17 +15,16 @@ export function trainingFetch<T>(
 ): Promise<T> {
   const isCatalog = path.startsWith('/api/exercise-catalog');
   const isRead = !init?.method || init.method === 'GET';
+  const isWorkout = path === '/api/workouts' || (path.startsWith('/api/workouts/') && path !== '/api/workouts/settings');
   return apiFetch<T>(path, {
     ...init,
     signal: context?.signal,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   }, {
-    // Preserve the existing save path for workouts and routines. Aborting a
-    // write after sending it can't establish whether the server committed it.
-    timeoutMs: isRead || isCatalog ? TRAINING_TIMEOUT_MS : undefined,
+    timeoutMs: isRead || isCatalog || isWorkout ? TRAINING_TIMEOUT_MS : undefined,
     offlineCacheKey: context ? `training:${context.userId}:${path}` : undefined,
-    // Canonical exercise changes need a current catalog and a confirmed server response.
-    queueOffline: !isCatalog,
+    // A write that was already sent might have committed; don't replay it.
+    queueOffline: isCatalog ? false : isWorkout ? 'before-send' : true,
   });
 }
 
@@ -33,6 +32,6 @@ export function trainingErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
     return 'El servidor tardó demasiado. Verifica si el cambio se guardó antes de reintentar.';
   }
-  if (error instanceof TypeError) return fallback;
+  if (error instanceof TypeError) return `${fallback} Verifica si el cambio se guardó antes de reintentar.`;
   return error instanceof Error ? error.message : fallback;
 }

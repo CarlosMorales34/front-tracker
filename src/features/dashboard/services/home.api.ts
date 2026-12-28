@@ -1,5 +1,6 @@
 import { apiFetch } from '../../../shared/lib/api-client';
-import { DashboardData } from '../types/dashboard.types';
+import { getTodayIso } from '../../../shared/lib/week';
+import type { DashboardData } from '../types/dashboard.types';
 
 function authHeaders(accessToken?: string | null): HeadersInit {
   return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
@@ -22,7 +23,10 @@ interface HomeSummaryDto {
 
 export const homeApi = {
   getSummary: async (accessToken?: string | null): Promise<DashboardData> => {
-    const dto = await apiFetch<HomeSummaryDto>('/api/home/summary', { headers: authHeaders(accessToken) });
+    // The streak counts back from the device's local date, not the server's.
+    const dto = await apiFetch<HomeSummaryDto>('/api/home/summary', {
+      headers: { ...authHeaders(accessToken), 'X-Local-Date': getTodayIso() },
+    });
     return {
       streakDays: dto.streak.days,
       streakHasData: dto.streak.hasData,

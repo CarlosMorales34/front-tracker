@@ -21,6 +21,8 @@ export interface ActivitySuggestion {
   suggestedDays: number[] | null;
   suggestedStartTime: string | null;
   suggestedEndTime: string | null;
+  // Other usual blocks of the day after the suggested one; only in the list.
+  additionalBlocks?: { start: string; end: string }[];
   suggestedDurationMinutes: number | null;
   suggestedStartDate: string | null;
   suggestedEndDate: string | null;

@@ -1,5 +1,5 @@
 import { cacheGet, cacheSet } from './offline/response-cache';
-import { enqueueMutation } from './offline/mutation-queue';
+import { enqueueMutation, requestUserId, setQueueSession } from './offline/mutation-queue';
 
 // Rutas relativas (mismo origen) -- next.config.js proxea /api/* al backend
 // server-side, así el browser nunca hace un fetch cross-origin y la cookie
@@ -37,10 +37,22 @@ async function parseBody<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+const NOT_SAVED_MESSAGE = 'No se pudo guardar el cambio en este dispositivo. Conserva el formulario e inténtalo al recuperar la conexión.';
+
+// Queues a change, or fails loudly: only a change written to the device may be
+// reported as saved.
+function queueOrThrow(url: string, method: string, body: string | undefined, headers: Record<string, string>): never {
+  if (!enqueueMutation(url, method, body, headers)) throw new Error(NOT_SAVED_MESSAGE);
+  throw new OfflineQueuedError();
+}
+
 export interface ApiFetchOptions {
+  // Must include the user id. Without it the cache is keyed by the token's user.
   offlineCacheKey?: string;
   timeoutMs?: number;
-  queueOffline?: boolean;
+  queueOffline?: boolean | 'before-send';
+  // false: the response is never stored nor served from the device.
+  offlineCache?: false;
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit, options?: ApiFetchOptions): Promise<T> {
@@ -65,7 +77,10 @@ async function request<T>(path: string, init?: RequestInit, options?: ApiFetchOp
   const headers = { 'Content-Type': 'application/json', ...init?.headers } as Record<string, string>;
 
   if (method === 'GET') {
-    const cacheKey = options?.offlineCacheKey ?? path;
+    // No known account, no cache: it could belong to someone else.
+    const userId = requestUserId(headers);
+    const cacheKey =
+      options?.offlineCache === false ? null : (options?.offlineCacheKey ?? (userId ? `user:${userId}:${path}` : null));
     try {
       const response = await fetch(url, { ...init, headers });
       if (!response.ok) {
@@ -73,15 +88,15 @@ async function request<T>(path: string, init?: RequestInit, options?: ApiFetchOp
         throw new Error(body.message ?? 'Request failed');
       }
       const data = await parseBody<T>(response);
-      if (!init?.signal?.aborted) cacheSet(cacheKey, data);
+      if (cacheKey && !init?.signal?.aborted) cacheSet(cacheKey, data);
       return data;
     } catch (error) {
       // Sin red: si hay una respuesta ya vista para este mismo path (con su
-      // query string), se sirve esa en vez de romper la pantalla -- datos
+      // query string) y esta misma cuenta, se sirve esa en vez de romper la pantalla -- datos
       // viejos son mejor que ninguno mientras no hay conexión.
       const timedOut = deadline !== undefined && init?.signal?.reason === deadline;
       if (timedOut || (!init?.signal?.aborted && isNetworkError(error))) {
-        const cached = cacheGet<T>(cacheKey);
+        const cached = cacheKey ? cacheGet<T>(cacheKey) : null;
         if (cached !== null) return cached;
       }
       throw error;
@@ -93,6 +108,14 @@ async function request<T>(path: string, init?: RequestInit, options?: ApiFetchOp
   // para que el usuario reintente a mano.
   const isAuthEndpoint = path.startsWith('/api/auth/');
 
+  // Logging out stops queued replays, even if the request itself fails.
+  if (path === '/api/auth/logout') setQueueSession(null);
+
+  if (!isAuthEndpoint && options?.queueOffline === 'before-send' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    init?.signal?.throwIfAborted();
+    queueOrThrow(url, method, init?.body as string | undefined, headers);
+  }
+
   try {
     const response = await fetch(url, { ...init, headers });
     if (!response.ok) {
@@ -101,9 +124,9 @@ async function request<T>(path: string, init?: RequestInit, options?: ApiFetchOp
     }
     return await parseBody<T>(response);
   } catch (error) {
-    if (!isAuthEndpoint && options?.queueOffline !== false && !init?.signal?.aborted && isNetworkError(error)) {
-      enqueueMutation(url, method, init?.body as string | undefined, headers);
-      throw new OfflineQueuedError();
+    if (deadline !== undefined && init?.signal?.reason === deadline) throw deadline;
+    if (!isAuthEndpoint && options?.queueOffline !== false && options?.queueOffline !== 'before-send' && !init?.signal?.aborted && isNetworkError(error)) {
+      queueOrThrow(url, method, init?.body as string | undefined, headers);
     }
     throw error;
   }

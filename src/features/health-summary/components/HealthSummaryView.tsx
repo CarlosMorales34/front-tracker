@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../auth/context/AuthContext';
 import { BarbellIcon, CaretLeftIcon, CaretRightIcon, ScaleIcon } from '../../../shared/components/icons/icons';
-import { Spinner } from '../../../shared/components/ui/Spinner';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { OfflineQueuedError } from '../../../shared/lib/api-client';
 import {
@@ -23,7 +22,7 @@ import { workoutApi } from '../../training/services/workout.api';
 import { workoutRoutineApi } from '../../training/services/workout-routine.api';
 import { exerciseCatalogApi } from '../../training/services/exercise-catalog.api';
 import { getTrainingWeekStartIso } from '../../training/utils/training-schedule';
-import { CatalogExercise, CreateWorkoutInput, Workout, WorkoutRoutine } from '../../training/types/workout.types';
+import { CatalogExercise, CreateWorkoutInput, LastExercisePerformance, Workout, WorkoutRoutine } from '../../training/types/workout.types';
 import styles from './health-summary.module.css';
 
 function formatAccumulatedDuration(totalSeconds: number): string {
@@ -43,54 +42,57 @@ function formatAccumulatedDuration(totalSeconds: number): string {
 // Entrenamientos.
 export function HealthSummaryView() {
   const { user, accessToken } = useAuth();
-  const userId = user?.id;
+  if (!user || !accessToken) return null;
+  return <HealthSummaryContent key={user.id} userId={user.id} accessToken={accessToken} />;
+}
+
+function HealthSummaryContent({ userId, accessToken }: { userId: string; accessToken: string }) {
   const [weekStart, setWeekStart] = useState(getTrainingWeekStartIso);
   const [bodySummary, setBodySummary] = useState<BodyProgressSummary | null>(null);
-  const [weekWorkouts, setWeekWorkouts] = useState<Workout[]>([]);
-  const [routines, setRoutines] = useState<WorkoutRoutine[]>([]);
+  const [workoutWeek, setWorkoutWeek] = useState<{ week: string; workouts: Workout[] } | null>(null);
+  const [routines, setRoutines] = useState<WorkoutRoutine[] | null>(null);
   const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [lastPerformance, setLastPerformance] = useState<LastExercisePerformance[] | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(previous => previous + 1), []);
   const [isMeasurementModalOpen, setMeasurementModalOpen] = useState(false);
   const [isWorkoutModalOpen, setWorkoutModalOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!userId || !accessToken) return;
-    const context = { userId };
-    const [summary, workouts, workoutRoutines, exercises] = await Promise.all([
-      bodyProgressApi.getSummary(accessToken),
-      workoutApi.listForWeek(weekStart, accessToken, context),
-      workoutRoutineApi.list(accessToken, context),
-      exerciseCatalogApi.list(accessToken, context),
-    ]);
-    setBodySummary(summary);
-    setWeekWorkouts(workouts);
-    setRoutines(workoutRoutines);
-    setCatalog(exercises);
-  }, [weekStart, accessToken, userId]);
-
   useEffect(() => {
-    if (!accessToken) return;
-    setIsLoading(true);
-    setLoadError(false);
-    load()
-      .catch(() => setLoadError(true))
-      .finally(() => setIsLoading(false));
-  }, [accessToken, load]);
+    const controller = new AbortController();
+    const context = { userId, signal: controller.signal };
+    setFailed([]);
+    const read = <T,>(section: string, request: Promise<T>, apply: (result: T) => void) => {
+      void request.then(result => {
+        if (!context.signal.aborted) apply(result);
+      }).catch(() => {
+        if (!context.signal.aborted) setFailed(previous => [...previous, section]);
+      });
+    };
+    read('progreso corporal', bodyProgressApi.getSummary(accessToken, context), setBodySummary);
+    read('sesiones', workoutApi.listForWeek(weekStart, accessToken, context),
+      workouts => setWorkoutWeek({ week: weekStart, workouts }));
+    read('rutinas', workoutRoutineApi.list(accessToken, context), setRoutines);
+    read('catálogo', exerciseCatalogApi.list(accessToken, context), setCatalog);
+    read('registros anteriores', workoutApi.getLastPerformance(accessToken, context), setLastPerformance);
+    return () => controller.abort();
+  }, [weekStart, accessToken, userId, revision]);
 
+  const weekWorkouts = workoutWeek?.week === weekStart ? workoutWeek.workouts : null;
   const today = getTodayIso();
   const todayWeekday = getWeekdayOfDateIso(today);
   const todayRoutine = useMemo(
-    () => routines.find((routine) => (routine.weekdays ?? (routine.weekday === null ? [] : [routine.weekday])).includes(todayWeekday)) ?? null,
+    () => routines?.find((routine) => (routine.weekdays ?? (routine.weekday === null ? [] : [routine.weekday])).includes(todayWeekday)) ?? null,
     [routines, todayWeekday],
   );
-  const hasLoggedToday = weekWorkouts.some((workout) => workout.workoutDate === today);
+  const hasLoggedToday = weekWorkouts?.some((workout) => workout.workoutDate === today) ?? false;
   // Cada rutina con día fijo recurre una vez por semana -- por eso el total
   // programado de la semana es simplemente cuántas rutinas tienen weekday
   // asignado, sin importar qué semana se esté viendo.
-  const scheduledCount = useMemo(() => routines.reduce((sum, routine) => sum + (routine.weekdays ?? (routine.weekday === null ? [] : [routine.weekday])).length, 0), [routines]);
+  const scheduledCount = useMemo(() => routines?.reduce((sum, routine) => sum + (routine.weekdays ?? (routine.weekday === null ? [] : [routine.weekday])).length, 0) ?? 0, [routines]);
   const totalDurationSeconds = useMemo(
-    () => weekWorkouts.reduce((sum, workout) => sum + workout.durationSeconds, 0),
+    () => weekWorkouts?.reduce((sum, workout) => sum + workout.durationSeconds, 0) ?? 0,
     [weekWorkouts],
   );
 
@@ -108,7 +110,7 @@ export function HealthSummaryView() {
       ignoreIfQueued(error);
     }
     setMeasurementModalOpen(false);
-    void load().catch(() => setLoadError(true));
+    refresh();
   };
 
   const handleSaveWorkout = async (input: CreateWorkoutInput) => {
@@ -118,16 +120,15 @@ export function HealthSummaryView() {
       ignoreIfQueued(error);
     }
     setWorkoutModalOpen(false);
-    void load().catch(() => setLoadError(true));
+    refresh();
   };
-
-  if (isLoading) return <Spinner />;
-  if (loadError || !bodySummary) {
-    return <p className={uiStyles.cardNote}>No se pudo cargar tu resumen de salud.</p>;
-  }
 
   return (
     <div>
+      {failed.length > 0 && <div role="alert">
+        <p>No se pudo actualizar: {failed.join(', ')}.</p>
+        <button type="button" onClick={refresh}>Reintentar</button>
+      </div>}
       <div className={uiStyles.periodNav}>
         <button
           type="button"
@@ -153,18 +154,18 @@ export function HealthSummaryView() {
         <div className={uiStyles.card}>
           <p className={uiStyles.cardLabel}>Peso actual</p>
           <p className={uiStyles.bigStat}>
-            {bodySummary.currentWeightKg !== null ? `${formatWeightKg(bodySummary.currentWeightKg)} kg` : 'Sin datos'}
+            {bodySummary ? (bodySummary.currentWeightKg !== null ? `${formatWeightKg(bodySummary.currentWeightKg)} kg` : 'Sin datos') : '—'}
           </p>
-          {bodySummary.deltaVsPreviousPeriod !== null && (
+          {bodySummary && bodySummary.deltaVsPreviousPeriod !== null && (
             <p className={uiStyles.cardNote}>{formatSignedKg(bodySummary.deltaVsPreviousPeriod)} kg este mes</p>
           )}
         </div>
         <div className={uiStyles.card}>
           <p className={uiStyles.cardLabel}>Sesiones</p>
           <p className={uiStyles.bigStat}>
-            {scheduledCount > 0 ? `${weekWorkouts.length} de ${scheduledCount}` : weekWorkouts.length}
+            {weekWorkouts ? (scheduledCount > 0 ? `${weekWorkouts.length} de ${scheduledCount}` : weekWorkouts.length) : '—'}
           </p>
-          <p className={uiStyles.cardNote}>{formatAccumulatedDuration(totalDurationSeconds)} acumulados</p>
+          {weekWorkouts && <p className={uiStyles.cardNote}>{formatAccumulatedDuration(totalDurationSeconds)} acumulados</p>}
         </div>
       </div>
 
@@ -184,7 +185,7 @@ export function HealthSummaryView() {
           <CaretRightIcon width={14} height={14} className={styles.moduleCardChevron} />
         </div>
         <div className={styles.moduleCardBody}>
-          {bodySummary.goal ? (
+          {!bodySummary ? <p className={uiStyles.cardNote}>{failed.includes('progreso corporal') ? 'Resumen no disponible.' : 'Cargando progreso corporal…'}</p> : bodySummary.goal ? (
             <>
               <p className={uiStyles.bigStat}>
                 {bodySummary.currentWeightKg !== null
@@ -239,7 +240,7 @@ export function HealthSummaryView() {
               <p className={uiStyles.cardNote}>{todayRoutine.exercises.length} ejercicios</p>
             </>
           ) : (
-            <p className={uiStyles.cardNote}>Sin rutina programada para hoy.</p>
+            <p className={uiStyles.cardNote}>{routines ? 'Sin rutina programada para hoy.' : failed.includes('rutinas') ? 'Rutinas no disponibles.' : 'Cargando rutinas…'}</p>
           )}
         </div>
       </Link>
@@ -267,8 +268,13 @@ export function HealthSummaryView() {
         <NewWorkoutModal
           catalog={catalog}
           onCatalogCreated={exercise => setCatalog(previous => [...previous.filter(row => row.id !== exercise.id), exercise])}
-          routines={routines}
+          routines={routines ?? undefined}
+          routinesReady={routines !== null || failed.includes('rutinas')}
+          routinesUnavailable={routines === null && failed.includes('rutinas')}
           defaultDate={today}
+          lastPerformance={lastPerformance}
+          loadFailures={failed.filter(section => ['rutinas', 'catálogo', 'registros anteriores'].includes(section))}
+          onRetry={refresh}
           onClose={() => setWorkoutModalOpen(false)}
           onSave={handleSaveWorkout}
         />

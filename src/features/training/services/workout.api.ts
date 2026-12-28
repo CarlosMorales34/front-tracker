@@ -1,6 +1,8 @@
 import { trainingFetch, type TrainingReadContext } from './training-fetch';
 import type {
   CreateWorkoutInput,
+  ExerciseRecords,
+  LastExercisePerformance,
   TrainingSettings,
   TrainingStreak,
   UpdateWorkoutInput,
@@ -29,6 +31,12 @@ export const workoutApi = {
 
   getPerformance: (accessToken?: string | null, context?: TrainingReadContext): Promise<WorkoutPerformance> =>
     trainingFetch('/api/workouts/performance', accessToken, undefined, context),
+
+  getLastPerformance: (accessToken?: string | null, context?: TrainingReadContext): Promise<LastExercisePerformance[]> =>
+    trainingFetch('/api/workouts/last-performance', accessToken, undefined, context),
+
+  getRecords: (accessToken?: string | null, context?: TrainingReadContext): Promise<ExerciseRecords[]> =>
+    trainingFetch('/api/workouts/records', accessToken, undefined, context),
 
   getStreak: (accessToken?: string | null, context?: TrainingReadContext): Promise<TrainingStreak> =>
     trainingFetch('/api/workouts/streak', accessToken, undefined, context),

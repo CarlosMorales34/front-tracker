@@ -14,6 +14,8 @@ import { nextOccurrence } from '../utils/recurrence';
 import { AddMoneyModal } from './AddMoneyModal';
 import { AnnualIncomeSection } from './AnnualIncomeSection';
 import { FinanceTabs } from './FinanceTabs';
+import { LoadError } from './LoadError';
+import { useSave } from './useSave';
 import styles from './finance.module.css';
 
 const RECURRENCE_SELECT_OPTIONS = Object.entries(RECURRENCE_LABELS).map(([value, label]) => ({
@@ -34,45 +36,73 @@ export function IngresosView() {
   const [summary, setSummary] = useState<FinanceWeekSummary | null>(null);
   const [annualIncome, setAnnualIncome] = useState<FinanceAnnualIncome[]>([]);
   const [isAddModalOpen, setAddModalOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [semimonthlyAvailable, setSemimonthlyAvailable] = useState(true);
+  const { notice, save } = useSave();
 
   const load = useCallback(async () => {
-    const [current, annualIncomeRes] = await Promise.all([
-      financeApi.getWeekSummary(weekStartDate, accessToken),
-      financeApi.getAnnualIncome(accessToken),
-    ]);
-    setSummary(current);
-    setAnnualIncome(annualIncomeRes);
+    setLoadError(false);
+    try {
+      const [current, annualIncomeRes] = await Promise.all([
+        financeApi.getWeekSummary(weekStartDate, accessToken),
+        financeApi.getAnnualIncome(accessToken),
+      ]);
+      setSummary(current);
+      setAnnualIncome(annualIncomeRes);
+    } catch {
+      setLoadError(true);
+    }
   }, [weekStartDate, accessToken]);
 
   useEffect(() => {
     if (accessToken) load();
   }, [accessToken, load]);
 
+  // Asked after the week is loaded, so both do not charge expenses at once.
+  const isLoaded = summary !== null;
+  useEffect(() => {
+    if (!accessToken || !isLoaded) return;
+    financeApi
+      .getOutlook(accessToken)
+      .then((outlook) => setSemimonthlyAvailable(outlook.status === 'ready'))
+      .catch(() => undefined);
+  }, [accessToken, isLoaded]);
+
   const handleCreate = async (name: string, amount: number, recurrence: MoneyEntryRecurrence) => {
-    await financeApi.createEntry('income', name, amount, recurrence, weekStartDate, accessToken);
+    const queued = await save(() => financeApi.createEntry('income', name, amount, recurrence, weekStartDate, accessToken));
     setAddModalOpen(false);
-    load();
+    if (!queued) load();
   };
 
   const handleSaveAnnualIncome = async (year: number, amount: number) => {
-    await financeApi.putAnnualIncome(year, amount, accessToken);
-    load();
+    if (!(await save(() => financeApi.putAnnualIncome(year, amount, accessToken)))) load();
   };
 
   const handleDeleteAnnualIncome = async (id: string) => {
     const entry = annualIncome.find((e) => e.id === id);
     const ok = await confirm(`Estás a punto de borrar el ingreso anual ${entry?.year ?? ''}. ¿Estás seguro?`);
     if (!ok) return;
-    await financeApi.deleteAnnualIncome(id, accessToken);
-    load();
+    if (await save(() => financeApi.deleteAnnualIncome(id, accessToken))) {
+      setAnnualIncome((prev) => prev.filter((e) => e.id !== id));
+    } else load();
   };
 
   const handleDeleteIncomeEntry = async (id: string, name: string) => {
     const ok = await confirm(`Estás a punto de borrar el ingreso "${name}". ¿Estás seguro?`);
     if (!ok) return;
-    await financeApi.deleteEntry(id, accessToken);
-    load();
+    if (await save(() => financeApi.deleteEntry(id, accessToken))) {
+      setSummary((prev) => prev && { ...prev, income: prev.income.filter((e) => e.id !== id) });
+    } else load();
   };
+
+  if (loadError) {
+    return (
+      <div className={uiStyles.page}>
+        <FinanceTabs />
+        <LoadError onRetry={load} />
+      </div>
+    );
+  }
 
   if (!summary) {
     return (
@@ -95,6 +125,8 @@ export function IngresosView() {
       </div>
 
       <FinanceTabs />
+
+      {notice && <p className={uiStyles.cardNote} role="status">{notice}</p>}
 
       <div className={uiStyles.periodNav}>
         <button type="button" className={uiStyles.iconOnlyButton} onClick={() => setWeekStartDate((d) => addWeeks(d, -1))} aria-label="Semana anterior">
@@ -139,18 +171,17 @@ export function IngresosView() {
                   name={entry.name}
                   amount={entry.amount}
                   recurrence={entry.recurrence}
-                  recurrenceOptions={RECURRENCE_SELECT_OPTIONS}
+                  recurrenceOptions={RECURRENCE_SELECT_OPTIONS.filter(
+                    (option) => semimonthlyAvailable || option.value !== 'semimonthly',
+                  )}
                   onRecurrenceCommit={async (recurrence) => {
-                    await financeApi.updateEntry(entry.id, { recurrence }, accessToken);
-                    load();
+                    if (!(await save(() => financeApi.updateEntry(entry.id, { recurrence }, accessToken)))) load();
                   }}
                   onNameCommit={async (name) => {
-                    await financeApi.updateEntry(entry.id, { name }, accessToken);
-                    load();
+                    if (!(await save(() => financeApi.updateEntry(entry.id, { name }, accessToken)))) load();
                   }}
                   onAmountCommit={async (amount) => {
-                    await financeApi.updateEntry(entry.id, { amount }, accessToken);
-                    load();
+                    if (!(await save(() => financeApi.updateEntry(entry.id, { amount }, accessToken)))) load();
                   }}
                   onDelete={() => handleDeleteIncomeEntry(entry.id, entry.name)}
                 />
@@ -171,6 +202,7 @@ export function IngresosView() {
       {isAddModalOpen && (
         <AddMoneyModal
           title="Nuevo ingreso"
+          semimonthlyAvailable={semimonthlyAvailable}
           currencySymbol={currencySymbol || '$'}
           onClose={() => setAddModalOpen(false)}
           onCreate={handleCreate}

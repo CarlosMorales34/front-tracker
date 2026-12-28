@@ -27,8 +27,17 @@ export function formatDurationLabel(totalSeconds: number): string {
 // lastradas) -- null/0 ahí se lee "Corporal" solo, no "0 lbs" (que sugeriría
 // que no se registró nada). Cuando isBodyweight=false, `weight` es el peso
 // absoluto de siempre.
-export function formatRepsLabel(weight: number | null, reps: number[], isBodyweight = false): string {
-  const weightPart = isBodyweight
+// "100/110/120 lbs" when the sets differ, null when a single weight says it all.
+export function perSetWeightsLabel(setWeights: (number | null)[] | undefined, isBodyweight: boolean): string | null {
+  if (!setWeights || setWeights.every((value) => value === setWeights[0])) return null;
+  return isBodyweight
+    ? `Corporal +${setWeights.map((value) => value ?? 0).join('/')} lbs`
+    : `${setWeights.map((value) => value ?? '–').join('/')} lbs`;
+}
+
+export function formatRepsLabel(weight: number | null, reps: number[], isBodyweight = false, setWeights?: (number | null)[]): string {
+  const perSet = perSetWeightsLabel(setWeights, isBodyweight);
+  const weightPart = perSet ? `${perSet} × ` : isBodyweight
     ? weight !== null && weight > 0
       ? `Corporal +${weight} lbs × `
       : 'Corporal × '

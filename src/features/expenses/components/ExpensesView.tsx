@@ -4,15 +4,29 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../auth/context/AuthContext';
 import { CaretLeftIcon, PlusIcon } from '../../../shared/components/icons/icons';
 import { useConfirm } from '../../../shared/components/ui/ConfirmProvider';
-import { EditableMoneyRow } from '../../../shared/components/ui/EditableMoneyRow';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
+import { LoadError } from '../../finance/components/LoadError';
+import { useSave } from '../../finance/components/useSave';
 import { financeApi } from '../../finance/services/finance.api';
 import { expensesApi } from '../services/expenses.api';
-import { DailyExpense, ExpensesSummary, FixedMonthlyExpense, UpdateFixedExpenseInput } from '../types/expenses.types';
+import {
+  DailyExpense,
+  ExpenseCategory,
+  ExpenseCategoryList,
+  ExpensesSummary,
+  FixedMonthlyExpense,
+  UpdateFixedExpenseInput,
+} from '../types/expenses.types';
 import { addDays, formatDayLabel, getTodayIso } from '../utils/day';
 import { AddExpenseModal } from './AddExpenseModal';
 import { AddFixedExpenseModal } from './AddFixedExpenseModal';
+import { CategoriesModal } from './CategoriesModal';
+import { DailyExpenseRow } from './DailyExpenseRow';
+import { ExpenseCharts } from './ExpenseCharts';
 import { FixedExpenseRow } from './FixedExpenseRow';
+import styles from './expenses.module.css';
+
+const NO_CATEGORIES: ExpenseCategoryList = { available: false, categories: [] };
 
 export function ExpensesView() {
   const { accessToken } = useAuth();
@@ -26,21 +40,35 @@ export function ExpensesView() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDailyModalOpen, setDailyModalOpen] = useState(false);
   const [isFixedModalOpen, setFixedModalOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [categoryList, setCategoryList] = useState<ExpenseCategoryList>(NO_CATEGORIES);
+  const [isCategoriesModalOpen, setCategoriesModalOpen] = useState(false);
+  const [chartMonth, setChartMonth] = useState(getTodayIso().slice(0, 7));
+  const [chartsVersion, setChartsVersion] = useState(0);
+  const { notice, save } = useSave();
 
   const load = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(false);
     try {
-      const [daily, fixed, expensesSummary, financeSettings] = await Promise.all([
+      const [daily, fixed, expensesSummary, categories] = await Promise.all([
         expensesApi.listDaily(dateIso, accessToken),
         expensesApi.listFixed(accessToken),
         expensesApi.getSummary(dateIso, accessToken),
-        financeApi.getSettings(accessToken),
+        // Las categorías son opcionales: si fallan, la pantalla sigue sin ellas.
+        expensesApi.listCategories(accessToken).catch(() => NO_CATEGORIES),
       ]);
+      // Después del resumen a propósito: ese request cobra los gastos
+      // programados vencidos y mueve la cartera.
+      const financeSettings = await financeApi.getSettings(accessToken);
       setDailyExpenses(daily);
       setFixedExpenses(fixed);
       setSummary(expensesSummary);
+      setCategoryList(categories);
       setCurrencySymbol(financeSettings.currency === 'USD' ? 'US$' : '$');
       setWalletBalance(financeSettings.walletBalance);
+    } catch {
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -64,42 +92,68 @@ export function ExpensesView() {
   const todayTotal = dailyExpenses.reduce((sum, item) => sum + item.amount, 0);
   const fixedTotal = fixedExpenses.reduce((sum, item) => sum + item.amount, 0);
 
-  const handleCreateDaily = async (name: string, amount: number) => {
-    const created = await expensesApi.createDaily(name, amount, dateIso, accessToken);
-    setDailyExpenses((prev) => [...prev, created]);
+  const handleCreateDaily = async (name: string, amount: number, categoryId: string | null) => {
+    const queued = await save(async () => {
+      const created = await expensesApi.createDaily(name, amount, dateIso, accessToken, categoryId);
+      setDailyExpenses((prev) => [...prev, created]);
+    });
     setDailyModalOpen(false);
-    load();
+    if (!queued) load();
   };
 
   const handleCreateFixed = async (name: string, amount: number, dayOfMonth: number, description: string | null) => {
-    const created = await expensesApi.createFixed(name, amount, dayOfMonth, description, accessToken);
-    setFixedExpenses((prev) => [...prev, created]);
+    const queued = await save(async () => {
+      const created = await expensesApi.createFixed(name, amount, dayOfMonth, description, accessToken);
+      setFixedExpenses((prev) => [...prev, created]);
+    });
     setFixedModalOpen(false);
-    load();
+    if (!queued) load();
   };
 
   const handleSaveFixed = async (id: string, changes: UpdateFixedExpenseInput) => {
-    await expensesApi.updateFixed(id, changes, accessToken);
+    const queued = await save(() => expensesApi.updateFixed(id, changes, accessToken));
     setFixedExpenses((prev) => prev.map((item) => (item.id === id ? { ...item, ...changes } : item)));
-    load();
+    if (!queued) load();
   };
 
   const handleDeleteFixed = async (id: string) => {
     const item = fixedExpenses.find((e) => e.id === id);
     const ok = await confirm(`Estás a punto de borrar el gasto programado "${item?.name ?? ''}". ¿Estás seguro?`);
     if (!ok) return;
-    await expensesApi.deleteFixed(id, accessToken);
+    const queued = await save(() => expensesApi.deleteFixed(id, accessToken));
     setFixedExpenses((prev) => prev.filter((item) => item.id !== id));
-    load();
+    if (!queued) load();
   };
 
   const handleDeleteDaily = async (id: string, name: string) => {
     const ok = await confirm(`Estás a punto de borrar el gasto "${name}". ¿Estás seguro?`);
     if (!ok) return;
-    await expensesApi.deleteDaily(id, accessToken);
+    const queued = await save(() => expensesApi.deleteDaily(id, accessToken));
     setDailyExpenses((prev) => prev.filter((e) => e.id !== id));
-    load();
+    if (!queued) load();
   };
+
+  const handleCategoryCommit = async (id: string, categoryId: string | null) => {
+    await save(() => expensesApi.updateDaily(id, { categoryId }, accessToken));
+    setDailyExpenses((prev) => prev.map((e) => (e.id === id ? { ...e, categoryId } : e)));
+    setChartsVersion((value) => value + 1);
+  };
+
+  // Sin load(): recargar desmontaría la ventana de categorías.
+  const handleCategoriesChange = (categories: ExpenseCategory[]) => {
+    const ids = new Set(categories.map((category) => category.id));
+    setCategoryList({ available: true, categories });
+    setDailyExpenses((prev) => prev.map((e) => (e.categoryId && !ids.has(e.categoryId) ? { ...e, categoryId: null } : e)));
+    setChartsVersion((value) => value + 1);
+  };
+
+  if (loadError) {
+    return (
+      <div className={uiStyles.page}>
+        <LoadError onRetry={load} />
+      </div>
+    );
+  }
 
   if (isLoading || !summary) {
     return (
@@ -116,9 +170,11 @@ export function ExpensesView() {
         <p className={uiStyles.pageSubtitle}>Alimenta el gasto semanal y mensual de Finanzas</p>
       </div>
 
+      {notice && <p className={uiStyles.cardNote} role="status">{notice}</p>}
+
       <div className={uiStyles.metricGrid3} data-tour="gastos-summary">
         <div className={uiStyles.card}>
-          <p className={uiStyles.cardLabel}>Presupuesto</p>
+          <p className={uiStyles.cardLabel}>Cartera</p>
           <p className={uiStyles.midStat}>
             {currencySymbol}
             {walletBalance.toLocaleString('es-MX')}
@@ -162,36 +218,43 @@ export function ExpensesView() {
             Gastos de hoy · {currencySymbol}
             {todayTotal.toLocaleString('es-MX')}
           </span>
-          <button
-            type="button"
-            className={uiStyles.iconOnlyButton}
-            onClick={() => setDailyModalOpen(true)}
-            aria-label="Nuevo gasto"
-            data-tour="gastos-new-daily-button"
-          >
-            <PlusIcon />
-          </button>
+          <div className={styles.headerActions}>
+            {categoryList.available && (
+              <button type="button" className={styles.textButton} onClick={() => setCategoriesModalOpen(true)}>
+                Categorías
+              </button>
+            )}
+            <button
+              type="button"
+              className={uiStyles.iconOnlyButton}
+              onClick={() => setDailyModalOpen(true)}
+              aria-label="Nuevo gasto"
+              data-tour="gastos-new-daily-button"
+            >
+              <PlusIcon />
+            </button>
+          </div>
         </div>
         {dailyExpenses.length === 0 ? (
           <p className={uiStyles.cardNote}>Sin gastos registrados hoy.</p>
         ) : (
           dailyExpenses.map((item) => (
-            <div key={item.id} data-tour="gastos-daily-row">
-            <EditableMoneyRow
-              name={item.name}
-              amount={item.amount}
+            <DailyExpenseRow
+              key={item.id}
+              expense={item}
+              categories={categoryList.categories}
               onNameCommit={async (name) => {
-                await expensesApi.updateDaily(item.id, { name }, accessToken);
+                await save(() => expensesApi.updateDaily(item.id, { name }, accessToken));
                 setDailyExpenses((prev) => prev.map((e) => (e.id === item.id ? { ...e, name } : e)));
               }}
               onAmountCommit={async (amount) => {
-                await expensesApi.updateDaily(item.id, { amount }, accessToken);
+                const queued = await save(() => expensesApi.updateDaily(item.id, { amount }, accessToken));
                 setDailyExpenses((prev) => prev.map((e) => (e.id === item.id ? { ...e, amount } : e)));
-                load();
+                if (!queued) load();
               }}
+              onCategoryCommit={(categoryId) => handleCategoryCommit(item.id, categoryId)}
               onDelete={() => handleDeleteDaily(item.id, item.name)}
             />
-            </div>
           ))
         )}
       </div>
@@ -238,10 +301,27 @@ export function ExpensesView() {
         ))}
       </div>
 
+      <ExpenseCharts
+        accessToken={accessToken}
+        currencySymbol={currencySymbol}
+        month={chartMonth}
+        onMonthChange={setChartMonth}
+        version={chartsVersion}
+      />
+
+      {isCategoriesModalOpen && (
+        <CategoriesModal
+          categories={categoryList.categories}
+          accessToken={accessToken}
+          onChange={handleCategoriesChange}
+          onClose={() => setCategoriesModalOpen(false)}
+        />
+      )}
       {isDailyModalOpen && (
         <AddExpenseModal
           title="Nuevo gasto de hoy"
           currencySymbol={currencySymbol}
+          categories={categoryList.categories}
           onClose={() => setDailyModalOpen(false)}
           onCreate={handleCreateDaily}
         />

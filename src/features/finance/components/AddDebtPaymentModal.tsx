@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 
 interface AddDebtPaymentModalProps {
@@ -55,9 +55,9 @@ export function AddDebtPaymentModal({ currencySymbol, onClose, onCreate }: AddDe
         </label>
         <p className={styles.cardNote}>El interés no baja tu deuda, solo el capital -- se cuenta como gasto de esta semana.</p>
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton}>
             Registrar
           </button>

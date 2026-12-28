@@ -1,10 +1,12 @@
 export type MoneyEntryType = 'income' | 'expense';
-export type MoneyEntryRecurrence = 'unique' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+// biweekly = every 14 days; semimonthly = day 15 and last day of each month.
+export type MoneyEntryRecurrence = 'unique' | 'weekly' | 'biweekly' | 'semimonthly' | 'monthly' | 'yearly';
 
 export const RECURRENCE_LABELS: Record<MoneyEntryRecurrence, string> = {
   unique: 'Único',
   weekly: 'Semanal',
-  biweekly: 'Quincenal',
+  biweekly: 'Cada 14 días',
+  semimonthly: 'Quincenal (15 y último)',
   monthly: 'Mensual',
   yearly: 'Anual',
 };
@@ -70,15 +72,52 @@ export interface CreditCard {
   id: string;
   name: string;
   creditLimit: number;
+  // Payment due day of the month.
   dueDay: number;
+  // Statement closing day; null until captured.
+  cutOffDay?: number | null;
   amountOwed: number;
   available: number;
+}
+
+// A purchase in N interest-free months. What is left of it is already part of
+// the card's amountOwed.
+export interface CardInstallment {
+  id: string;
+  cardId: string;
+  name: string;
+  totalAmount: number;
+  months: number;
+  paidCount: number;
+  purchaseDate: string;
+  // null when fully paid.
+  nextNumber: number | null;
+  nextAmount: number | null;
+  nextDueDate: string | null;
+  remainingMonths: number;
+  remainingAmount: number;
+}
+
+export interface CardInstallmentList {
+  // false until the server has migration 043.
+  available: boolean;
+  purchases: CardInstallment[];
+}
+
+export interface CreateCardInstallmentInput {
+  name: string;
+  totalAmount: number;
+  months: number;
+  purchaseDate: string;
+  paidInstallments: number;
+  alreadyInBalance: boolean;
 }
 
 export interface CreateCreditCardInput {
   name: string;
   creditLimit: number;
   dueDay: number;
+  cutOffDay?: number | null;
   amountOwed?: number;
 }
 
@@ -86,6 +125,7 @@ export interface UpdateCreditCardInput {
   name?: string;
   creditLimit?: number;
   dueDay?: number;
+  cutOffDay?: number | null;
   // Si viene, se aplica vía reconciliación auditable en vez de sobrescribir
   // directo -- ver ReconcileWalletModal para el mismo patrón en cartera.
   amountOwed?: number;
@@ -169,4 +209,43 @@ export interface FinanceAdjustment {
   difference: number;
   reason: string | null;
   createdAt: string;
+}
+
+export interface ExpectedIncome {
+  seriesKey: string;
+  name: string;
+  amount: number;
+  currency: string | null;
+  recurrence: MoneyEntryRecurrence;
+  date: string; // YYYY-MM-DD
+}
+
+export interface PendingIncome extends ExpectedIncome {
+  // Later occurrences of the same series that wait behind this one.
+  laterPending: number;
+}
+
+export interface Commitment {
+  type: 'fixed_expense' | 'credit_card';
+  id: string;
+  name: string;
+  amount: number;
+  date: string;
+  // Part of a card commitment that is months-without-interest installments.
+  installmentsAmount?: number;
+}
+
+export interface FinanceOutlook {
+  // 'unavailable' until the server has migration 040.
+  status: 'ready' | 'unavailable';
+  currency: string | null;
+  walletBalance: number | null;
+  pendingIncome: PendingIncome[];
+  nextIncome: ExpectedIncome | null;
+  commitments: Commitment[];
+  daysUntilNextIncome: number | null;
+  // null = not computable, see `missing`.
+  available: number | null;
+  perDay: number | null;
+  missing: string[];
 }

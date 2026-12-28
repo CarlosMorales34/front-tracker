@@ -10,7 +10,10 @@ import { financeApi } from '../services/finance.api';
 import { FinanceWeekSummary, MonthlyBudgetSummary, SavingsSummary } from '../types/finance.types';
 import { getWeekNumberFromAnchor } from '../utils/week';
 import { FinanceTabs } from './FinanceTabs';
+import { AvailableCard } from './AvailableCard';
 import { MonthlyBudgetCard, monthLabelFor } from './MonthlyBudgetCard';
+import { LoadError } from './LoadError';
+import { useSave } from './useSave';
 import styles from './finance.module.css';
 
 export function ResumenView() {
@@ -21,22 +24,29 @@ export function ResumenView() {
   const [budget, setBudget] = useState<MonthlyBudgetSummary | null>(null);
   const [savings, setSavings] = useState<SavingsSummary | null>(null);
   const [anchorError, setAnchorError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const { notice, save } = useSave();
 
   const load = useCallback(async () => {
     const weekStartDateLocal = new Date(`${weekStartDate}T00:00:00`);
     const year = weekStartDateLocal.getFullYear();
     const month = weekStartDateLocal.getMonth() + 1;
 
-    const [current, lastYear, budgetSummary, savingsSummary] = await Promise.all([
-      financeApi.getWeekSummary(weekStartDate, accessToken),
-      financeApi.getWeekSummary(addWeeks(weekStartDate, -52), accessToken),
-      financeApi.getMonthlyBudget(year, month, accessToken),
-      financeApi.getSavingsSummary(year, accessToken),
-    ]);
-    setSummary(current);
-    setLastYearSummary(lastYear);
-    setBudget(budgetSummary);
-    setSavings(savingsSummary);
+    setLoadError(false);
+    try {
+      const [current, lastYear, budgetSummary, savingsSummary] = await Promise.all([
+        financeApi.getWeekSummary(weekStartDate, accessToken),
+        financeApi.getWeekSummary(addWeeks(weekStartDate, -52), accessToken),
+        financeApi.getMonthlyBudget(year, month, accessToken),
+        financeApi.getSavingsSummary(year, accessToken),
+      ]);
+      setSummary(current);
+      setLastYearSummary(lastYear);
+      setBudget(budgetSummary);
+      setSavings(savingsSummary);
+    } catch {
+      setLoadError(true);
+    }
   }, [weekStartDate, accessToken]);
 
   useEffect(() => {
@@ -44,15 +54,13 @@ export function ResumenView() {
   }, [accessToken, load]);
 
   const handleCurrencyChange = async (currency: 'MXN' | 'USD') => {
-    await financeApi.updateSettings({ currency }, accessToken);
-    load();
+    if (!(await save(() => financeApi.updateSettings({ currency }, accessToken)))) load();
   };
 
   const handleWeek1AnchorCommit = async (rawValue: string) => {
     setAnchorError(null);
     try {
-      await financeApi.updateSettings({ week1AnchorDate: rawValue || null }, accessToken);
-      load();
+      if (!(await save(() => financeApi.updateSettings({ week1AnchorDate: rawValue || null }, accessToken)))) load();
     } catch (err) {
       setAnchorError(err instanceof Error ? err.message : 'No se pudo guardar la fecha ancla.');
     }
@@ -60,9 +68,20 @@ export function ResumenView() {
 
   const handleSaveBudget = async (amount: number) => {
     const weekStartDateLocal = new Date(`${weekStartDate}T00:00:00`);
-    await financeApi.updateMonthlyBudget(weekStartDateLocal.getFullYear(), weekStartDateLocal.getMonth() + 1, amount, accessToken);
-    load();
+    const queued = await save(() =>
+      financeApi.updateMonthlyBudget(weekStartDateLocal.getFullYear(), weekStartDateLocal.getMonth() + 1, amount, accessToken),
+    );
+    if (!queued) load();
   };
+
+  if (loadError) {
+    return (
+      <div className={uiStyles.page}>
+        <FinanceTabs />
+        <LoadError onRetry={load} />
+      </div>
+    );
+  }
 
   if (!summary || !budget || !savings) {
     return (
@@ -108,6 +127,11 @@ export function ResumenView() {
       </div>
 
       <FinanceTabs />
+
+      {notice && <p className={uiStyles.cardNote} role="status">{notice}</p>}
+
+      {/* Mounted once the summaries are in, so both do not charge expenses at once. */}
+      <AvailableCard refreshKey={summary} onConfirmed={load} />
 
       <div className={styles.week1AnchorRow}>
         <span className={styles.week1AnchorLabel}>Semana 1 empieza</span>

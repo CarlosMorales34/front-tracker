@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import { sanitizeDecimal } from '../../../shared/lib/numeric-input';
 import { getTodayIso } from '../../../shared/lib/week';
 import { BodyGoal, BodyGoalType, SetGoalInput } from '../types/body-progress.types';
@@ -74,7 +74,11 @@ export function GoalModal({ currentGoal, currentWeightKg, onClose, onSave }: Goa
   };
 
   return (
-    <Modal title={currentGoal ? 'Cambiar meta' : 'Fijar una meta'} onClose={onClose}>
+    <Modal
+      title={currentGoal ? 'Cambiar meta' : 'Fijar una meta'}
+      onClose={onClose}
+      hasUnsavedChanges={goalType !== (currentGoal?.goalType ?? 'lose') || undefined}
+    >
       <form onSubmit={handleSubmit} className={uiStyles.modalForm}>
         <span className={uiStyles.modalLabel}>Tipo de objetivo</span>
         <div className={styles.goalTypeGrid}>
@@ -118,9 +122,9 @@ export function GoalModal({ currentGoal, currentWeightKg, onClose, onSave }: Goa
         {error && <p className={uiStyles.cardNote} style={{ color: 'var(--color-danger)' }}>{error}</p>}
 
         <div className={uiStyles.modalActions}>
-          <button type="button" className={uiStyles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={uiStyles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={uiStyles.modalPrimaryButton} disabled={isSaving}>
             {isSaving ? 'Guardando…' : 'Guardar'}
           </button>

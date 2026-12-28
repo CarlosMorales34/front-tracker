@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
-import { Activity, Category, DayChip } from '../types/activities.types';
+import { Activity, ActivityGoal, Category, DayChip } from '../types/activities.types';
+import { isRestDay } from '../utils/goals';
 import { formatHours, sumHours } from '../utils/hours';
 import styles from './activities.module.css';
 
@@ -8,6 +9,7 @@ interface WeeklyTableProps {
   categories: Category[];
   activities: Activity[];
   productiveHoursByDay: number[];
+  goalByActivityId: Map<string, ActivityGoal>;
 }
 
 // Tabla ancha (8 columnas: actividad + 7 días + total) -- en mobile no cabe,
@@ -15,7 +17,7 @@ interface WeeklyTableProps {
 // "pegada" (position: sticky) para no perder de vista qué actividad es cada
 // fila mientras se desliza. Es la solución que pediste ("scroll o algo
 // mejor") sin rediseñar la tabla para mobile.
-export function WeeklyTable({ days, categories, activities, productiveHoursByDay }: WeeklyTableProps) {
+export function WeeklyTable({ days, categories, activities, productiveHoursByDay, goalByActivityId }: WeeklyTableProps) {
   const grandTotal = productiveHoursByDay.reduce((sum, value) => sum + value, 0);
 
   return (
@@ -48,15 +50,22 @@ export function WeeklyTable({ days, categories, activities, productiveHoursByDay
                   ))}
                   <td className={styles.categoryRowTotal}>{formatHours(categoryTotal)}</td>
                 </tr>
-                {categoryActivities.map((activity) => (
-                  <tr key={activity.id}>
-                    <td className={styles.stickyCol}>{activity.name}</td>
-                    {activity.weekHours.map((value, index) => (
-                      <td key={days[index]?.dateIso ?? index}>{formatHours(value)}</td>
-                    ))}
-                    <td className={styles.weekTableTotalCell}>{formatHours(sumHours(activity.weekHours))}</td>
-                  </tr>
-                ))}
+                {categoryActivities.map((activity) => {
+                  const goal = goalByActivityId.get(activity.id);
+                  return (
+                    <tr key={activity.id}>
+                      <td className={styles.stickyCol}>{activity.name}</td>
+                      {activity.weekHours.map((value, index) => {
+                        const day = days[index];
+                        const isRest = value === null && goal !== undefined && day !== undefined && isRestDay(goal, day.dateIso);
+                        return <td key={day?.dateIso ?? index}>{isRest ? 'Desc.' : formatHours(value)}</td>;
+                      })}
+                      <td className={styles.weekTableTotalCell}>
+                        {goal ? `${sumHours(activity.weekHours) ?? 0} / ${goal.weeklyHours}` : formatHours(sumHours(activity.weekHours))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </Fragment>
             );
           })}

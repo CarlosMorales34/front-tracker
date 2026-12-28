@@ -29,10 +29,12 @@ interface RoutineSectionProps {
   categories: Category[];
   activities: Activity[];
   selectedDateIso: string;
+  isToday: boolean;
   onAddClick: () => void;
   onDelete: (id: string) => void;
   onSaveTimes: (id: string, times: RoutineTimeRange[]) => Promise<void>;
-  onUpdateRoutine: (id: string, changes: RoutineChanges) => Promise<void>;
+  onUpdateRoutine: (id: string, changes: RoutineChanges) => Promise<boolean>;
+  onReviewSuggestion: (suggestionId: string) => void;
   suggestionsByRoutineId: Map<string, ActivitySuggestion>;
   onApplySuggestion: (suggestion: ActivitySuggestion) => Promise<void>;
   onDismissSuggestion: (suggestionId: string) => Promise<void>;
@@ -43,10 +45,12 @@ export function RoutineSection({
   categories,
   activities,
   selectedDateIso,
+  isToday,
   onAddClick,
   onDelete,
   onSaveTimes,
   onUpdateRoutine,
+  onReviewSuggestion,
   suggestionsByRoutineId,
   onApplySuggestion,
   onDismissSuggestion,
@@ -54,7 +58,7 @@ export function RoutineSection({
   return (
     <section>
       <div className={styles.sectionHeader}>
-        <p className={styles.sectionLabel}>Rutina fija de hoy</p>
+        <p className={styles.sectionLabel}>{isToday ? 'Rutina fija de hoy' : 'Rutina fija de ese día'}</p>
         <button type="button" className={styles.iconOnlyButton} onClick={onAddClick} aria-label="Nueva rutina fija">
           <PlusIcon />
         </button>
@@ -78,6 +82,7 @@ export function RoutineSection({
               suggestion={suggestionsByRoutineId.get(routine.id)}
               onApplySuggestion={onApplySuggestion}
               onDismissSuggestion={onDismissSuggestion}
+              onReviewSuggestion={onReviewSuggestion}
             />
           ))}
         </div>
@@ -118,6 +123,17 @@ function weekdayFromDateIso(dateIso: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
+// Whether the routine row itself offers the suggestion (the rest are listed
+// as banners by ActivitiesView).
+export function showsInlineSuggestion(routine: FixedRoutine, suggestion: ActivitySuggestion, dateIso: string): boolean {
+  return (
+    routine.times.length === 0 &&
+    suggestion.suggestionType === 'update_routine' &&
+    Boolean(suggestion.suggestedStartTime && suggestion.suggestedEndTime) &&
+    (suggestion.suggestedDays?.includes(weekdayFromDateIso(dateIso)) ?? false)
+  );
+}
+
 // Layout: [ícono + nombre] centrado verticalmente junto a una columna de
 // 1 línea (hora única) o 2 líneas (rango de horas, como "Trabajaste" con dos
 // turnos) -- align-items:center en la fila logra el centrado automático sin
@@ -136,6 +152,7 @@ function RoutineRow({
   suggestion,
   onApplySuggestion,
   onDismissSuggestion,
+  onReviewSuggestion,
 }: {
   routine: FixedRoutine;
   selectedDateIso: string;
@@ -144,10 +161,11 @@ function RoutineRow({
   activities: Activity[];
   onDelete: () => void;
   onSaveTimes: (times: RoutineTimeRange[]) => Promise<void>;
-  onUpdateRoutine: (changes: RoutineChanges) => Promise<void>;
+  onUpdateRoutine: (changes: RoutineChanges) => Promise<boolean>;
   suggestion?: ActivitySuggestion;
   onApplySuggestion: (suggestion: ActivitySuggestion) => Promise<void>;
   onDismissSuggestion: (suggestionId: string) => Promise<void>;
+  onReviewSuggestion: (suggestionId: string) => void;
 }) {
   const Icon = ROUTINE_ICONS[routine.icon] ?? MoonIcon;
   const [isEditing, setIsEditing] = useState(false);
@@ -188,14 +206,8 @@ function RoutineRow({
   };
 
   const duration = routine.type === 'range' ? totalDurationHours(routine.times) : null;
-  const isSuggestedWorkday = suggestion?.suggestedDays?.includes(weekdayFromDateIso(selectedDateIso)) ?? false;
-  const canShowInlineSuggestion =
-    !isEditing &&
-    routine.times.length === 0 &&
-    suggestion?.suggestionType === 'update_routine' &&
-    suggestion.suggestedStartTime &&
-    suggestion.suggestedEndTime;
-  const canUseSuggestedTime = canShowInlineSuggestion && isSuggestedWorkday;
+  const canUseSuggestedTime =
+    !isEditing && suggestion !== undefined && showsInlineSuggestion(routine, suggestion, selectedDateIso);
 
   return (
     <div className={styles.routineRow}>
@@ -262,12 +274,20 @@ function RoutineRow({
           <div>
             <span className={styles.inlineSuggestionLabel}>Sugerido por tus datos</span>
             <strong>
-              {suggestion.suggestedStartTime}–{suggestion.suggestedEndTime}
+              {[
+                { start: suggestion.suggestedStartTime, end: suggestion.suggestedEndTime },
+                ...(suggestion.additionalBlocks ?? []),
+              ]
+                .map((block) => `${block.start}–${block.end}`)
+                .join(' · ')}
             </strong>
           </div>
           <div className={styles.inlineSuggestionActions}>
             <button type="button" className={styles.suggestionReviewButton} onClick={() => void onApplySuggestion(suggestion)}>
               Usar
+            </button>
+            <button type="button" className={styles.suggestionReviewButton} onClick={() => onReviewSuggestion(suggestion.id)}>
+              Revisar
             </button>
             <button
               type="button"
@@ -308,7 +328,7 @@ function RoutineRow({
                   />
                 </>
               )}
-              {routine.type === 'range' && draft.length > 1 && (
+              {draft.length > 1 && (
                 <button
                   type="button"
                   className={styles.iconOnlyButton}
@@ -345,8 +365,9 @@ function RoutineRow({
           activities={activities}
           onClose={() => setIsEditingRoutine(false)}
           onSave={async (changes) => {
-            await onUpdateRoutine(changes);
-            setIsEditingRoutine(false);
+            const saved = await onUpdateRoutine(changes);
+            if (saved) setIsEditingRoutine(false);
+            return saved;
           }}
         />
       )}

@@ -6,6 +6,7 @@ import { MinusIcon, PlusIcon, TrendDownIcon, TrendUpIcon } from '../../../shared
 import { useConfirm } from '../../../shared/components/ui/ConfirmProvider';
 import { Spinner } from '../../../shared/components/ui/Spinner';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
+import { OfflineQueuedError } from '../../../shared/lib/api-client';
 import { getTodayIso } from '../../../shared/lib/week';
 import { bodyProgressApi } from '../services/body-progress.api';
 import { BodyMeasurement, BodyProgressSummary, MeasurementFields, SetGoalInput } from '../types/body-progress.types';
@@ -18,6 +19,18 @@ import { TrendChart } from './TrendChart';
 import styles from './body-progress.module.css';
 
 const RECENT_COUNT = 5;
+
+// A change queued while offline is saved, pending sync: the form must close, or
+// sending it again would duplicate it.
+async function saveOrQueue(action: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await action();
+    return false;
+  } catch (error) {
+    if (error instanceof OfflineQueuedError) return true;
+    throw error;
+  }
+}
 
 export function BodyProgressView() {
   const { accessToken } = useAuth();
@@ -79,28 +92,39 @@ export function BodyProgressView() {
     }
   }, []);
 
-  const handleSaveMeasurement = async (fields: MeasurementFields) => {
-    if (editingMeasurement) {
-      await bodyProgressApi.updateMeasurement(editingMeasurement.id, fields, accessToken);
-    } else {
-      await bodyProgressApi.createMeasurement(fields, accessToken);
+  // After a queued change the reload may have nothing to show but cached data;
+  // failing to reload is not a failure to save.
+  const reload = async (queued: boolean, load: () => Promise<unknown>) => {
+    try {
+      await load();
+    } catch (error) {
+      if (!queued) throw error;
     }
+  };
+  const reloadMeasurements = () => Promise.all([loadSummaryAndRecent(), loadPeriod(period)]);
+
+  const handleSaveMeasurement = async (fields: MeasurementFields) => {
+    const queued = await saveOrQueue(() =>
+      editingMeasurement
+        ? bodyProgressApi.updateMeasurement(editingMeasurement.id, fields, accessToken)
+        : bodyProgressApi.createMeasurement(fields, accessToken),
+    );
     setMeasurementModalOpen(false);
     setEditingMeasurement(null);
-    await Promise.all([loadSummaryAndRecent(), loadPeriod(period)]);
+    await reload(queued, reloadMeasurements);
   };
 
   const handleDeleteMeasurement = async (measurement: BodyMeasurement) => {
     const ok = await confirm('Estás a punto de borrar esta medición. ¿Estás seguro?');
     if (!ok) return;
-    await bodyProgressApi.deleteMeasurement(measurement.id, accessToken);
-    await Promise.all([loadSummaryAndRecent(), loadPeriod(period)]);
+    const queued = await saveOrQueue(() => bodyProgressApi.deleteMeasurement(measurement.id, accessToken));
+    await reload(queued, reloadMeasurements);
   };
 
   const handleSaveGoal = async (input: SetGoalInput) => {
-    await bodyProgressApi.setGoal(input, accessToken);
+    const queued = await saveOrQueue(() => bodyProgressApi.setGoal(input, accessToken));
     setGoalModalOpen(false);
-    await loadSummaryAndRecent();
+    await reload(queued, loadSummaryAndRecent);
   };
 
   if (isLoading) return <Spinner />;

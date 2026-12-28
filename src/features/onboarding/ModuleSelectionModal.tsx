@@ -50,7 +50,7 @@ export function ModuleSelectionModal({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Modal title="Configura tu app" onClose={handleContinue}>
+    <Modal title="Configura tu app" onClose={handleContinue} hasUnsavedChanges={false}>
       <div className={uiStyles.modalForm}>
         <p className={uiStyles.cardNote}>
           ¿Qué partes de Bienestar Integral quieres usar? Puedes cambiar esto después desde Ajustes.

@@ -21,11 +21,12 @@ export const weeklyLogApi = {
     notes: string,
     accessToken?: string | null
   ): Promise<{ notes: string }> =>
-    apiFetch<{ notes: string }>(`/api/weekly-log/weeks/${year}/${weekNumber}/notes`, {
-      method: 'PUT',
-      body: JSON.stringify({ notes }),
-      headers: authHeaders(accessToken),
-    }),
+    // The timeout keeps a stalled save from leaving the closed window in the way.
+    apiFetch<{ notes: string }>(
+      `/api/weekly-log/weeks/${year}/${weekNumber}/notes`,
+      { method: 'PUT', body: JSON.stringify({ notes }), headers: authHeaders(accessToken) },
+      { timeoutMs: 8_000 },
+    ),
 
   listCounters: (year: number, accessToken?: string | null): Promise<AnnualCounter[]> =>
     apiFetch<AnnualCounter[]>(`/api/weekly-log/counters?year=${year}`, { headers: authHeaders(accessToken) }),

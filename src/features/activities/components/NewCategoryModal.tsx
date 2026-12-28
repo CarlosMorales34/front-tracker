@@ -3,25 +3,39 @@
 import { FormEvent, useState } from 'react';
 import { CATEGORY_COLOR_SWATCHES } from '../constants/category-colors';
 import styles from './activities.module.css';
-import { Modal } from './Modal';
+import { Modal } from '../../../shared/components/ui/Modal';
+import { FAILED_SAVE_NOTICE, confirmDiscard } from '../utils/save';
 
 interface NewCategoryModalProps {
   onClose: () => void;
-  onCreate: (name: string, color: string) => void;
+  onCreate: (name: string, color: string) => Promise<boolean>;
 }
 
 export function NewCategoryModal({ onClose, onCreate }: NewCategoryModalProps) {
   const [name, setName] = useState('');
   const [color, setColor] = useState(CATEGORY_COLOR_SWATCHES[0]);
 
-  const handleSubmit = (event: FormEvent) => {
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const hasUnsavedChanges = name.trim() !== '' || color !== CATEGORY_COLOR_SWATCHES[0];
+  const handleCancel = () => {
+    if (confirmDiscard(hasUnsavedChanges)) onClose();
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
-    onCreate(name.trim(), color);
+    if (!name.trim() || isSaving) return;
+    setIsSaving(true);
+    setHasFailed(false);
+    // On success the parent closes the modal.
+    if (!(await onCreate(name.trim(), color))) {
+      setHasFailed(true);
+      setIsSaving(false);
+    }
   };
 
   return (
-    <Modal title="Nueva categoría" onClose={onClose}>
+    <Modal title="Nueva categoría" onClose={onClose} hasUnsavedChanges={hasUnsavedChanges}>
       <form onSubmit={handleSubmit} className={styles.modalForm} data-tour="category-modal-form">
         <label className={styles.modalLabel}>
           Nombre
@@ -50,11 +64,13 @@ export function NewCategoryModal({ onClose, onCreate }: NewCategoryModalProps) {
           ))}
         </div>
 
+        {hasFailed && <p className={styles.cardNote} role="alert">{FAILED_SAVE_NOTICE}</p>}
+
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <button type="button" className={styles.modalCancelButton} onClick={handleCancel}>
             Cancelar
           </button>
-          <button type="submit" className={styles.modalPrimaryButton}>
+          <button type="submit" className={styles.modalPrimaryButton} disabled={isSaving}>
             Crear categoría
           </button>
         </div>

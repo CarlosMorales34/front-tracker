@@ -3,7 +3,8 @@
 import { FormEvent, useState } from 'react';
 import { ActivitySuggestion } from '../../activity-suggestions/types/activity-suggestions.types';
 import styles from './activities.module.css';
-import { Modal } from './Modal';
+import { Modal } from '../../../shared/components/ui/Modal';
+import { FAILED_SAVE_NOTICE, confirmDiscard } from '../utils/save';
 
 const WEEKDAY_LABELS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
 
@@ -12,8 +13,10 @@ interface SuggestionEditorProps {
   activityName: string;
   categoryName: string;
   selectedDateIso: string;
+  // The selected day already has times for this target, so accepting must not replace them.
+  dayHasRecords: boolean;
   onClose: () => void;
-  onAccept: (finalValues: Record<string, unknown>) => Promise<void>;
+  onAccept: (finalValues: Record<string, unknown>) => Promise<boolean>;
 }
 
 function toggleDay(days: number[], day: number): number[] {
@@ -32,6 +35,7 @@ export function SuggestionEditor({
   activityName,
   categoryName,
   selectedDateIso,
+  dayHasRecords,
   onClose,
   onAccept,
 }: SuggestionEditorProps) {
@@ -45,23 +49,40 @@ export function SuggestionEditor({
   const [hasEndDate, setHasEndDate] = useState(Boolean(suggestion.suggestedEndDate));
   const [endDate, setEndDate] = useState(suggestion.suggestedEndDate ?? '');
   const [isSaving, setIsSaving] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const extraBlocks = (suggestion.additionalBlocks ?? []).filter((block) => block.start >= endTime);
+  const hasUnsavedChanges =
+    routineName !== activityName ||
+    days.join() !== (suggestion.suggestedDays ?? []).join() ||
+    startTime !== (suggestion.suggestedStartTime ?? '') ||
+    endTime !== (suggestion.suggestedEndTime ?? '') ||
+    startDate !== (suggestion.suggestedStartDate ?? '') ||
+    hasEndDate !== Boolean(suggestion.suggestedEndDate) ||
+    endDate !== (suggestion.suggestedEndDate ?? '');
+  const handleCancel = () => {
+    if (confirmDiscard(hasUnsavedChanges)) onClose();
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
+    setHasFailed(false);
     try {
       const finalValues: Record<string, unknown> = {
         suggestedDays: days,
         suggestedStartTime: startTime,
         suggestedEndTime: endTime,
-        logDate: selectedDateIso,
       };
+      if (!dayHasRecords) {
+        finalValues.logDate = selectedDateIso;
+        finalValues.additionalBlocks = extraBlocks;
+      }
       if (isRoutineCreation) {
         finalValues.routineName = routineName.trim() || activityName;
         finalValues.suggestedStartDate = startDate || null;
         finalValues.suggestedEndDate = hasEndDate ? endDate || null : null;
       }
-      await onAccept(finalValues);
+      if (!(await onAccept(finalValues))) setHasFailed(true);
     } finally {
       setIsSaving(false);
     }
@@ -70,7 +91,7 @@ export function SuggestionEditor({
   const title = isRoutineCreation ? 'Convertir en rutina' : isRoutineUpdate ? 'Actualizar rutina' : 'Revisar sugerencia';
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={onClose} hasUnsavedChanges={hasUnsavedChanges}>
       <form onSubmit={handleSubmit} className={styles.modalForm}>
         <p className={styles.cardNote}>{suggestion.reason}</p>
 
@@ -135,6 +156,16 @@ export function SuggestionEditor({
           </label>
         </div>
 
+        {dayHasRecords ? (
+          <p className={styles.cardNote}>El día seleccionado ya tiene horas registradas; no se van a reemplazar.</p>
+        ) : (
+          extraBlocks.length > 0 && (
+            <p className={styles.cardNote}>
+              Ese día también se llenará: {extraBlocks.map((block) => `${block.start}–${block.end}`).join(', ')}.
+            </p>
+          )
+        )}
+
         {isRoutineCreation && (
           <>
             <div className={styles.suggestionTimeRow}>
@@ -175,8 +206,10 @@ export function SuggestionEditor({
 
         <p className={styles.cardNote}>Tus correcciones aquí ayudan a que futuras sugerencias se ajusten mejor.</p>
 
+        {hasFailed && <p className={styles.cardNote} role="alert">{FAILED_SAVE_NOTICE}</p>}
+
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose} disabled={isSaving}>
+          <button type="button" className={styles.modalCancelButton} onClick={handleCancel} disabled={isSaving}>
             Cancelar
           </button>
           <button type="submit" className={styles.modalPrimaryButton} disabled={isSaving}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 
 interface AddCounterModalProps {
@@ -20,7 +20,7 @@ export function AddCounterModal({ onClose, onCreate }: AddCounterModalProps) {
   };
 
   return (
-    <Modal title="Nuevo contador anual" onClose={onClose}>
+    <Modal title="Nuevo contador anual" onClose={onClose} hasUnsavedChanges={name !== '' || value !== ''}>
       <form onSubmit={handleSubmit} className={styles.modalForm}>
         <label className={styles.modalLabel}>
           Nombre
@@ -43,9 +43,9 @@ export function AddCounterModal({ onClose, onCreate }: AddCounterModalProps) {
           />
         </label>
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton}>
             Crear contador
           </button>

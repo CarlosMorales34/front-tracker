@@ -5,27 +5,40 @@ import { useAuth } from '../../auth/context/AuthContext';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { activitiesApi } from '../services/activities.api';
 import { DailyProductivity } from '../types/activities.types';
+import { LoadError } from './LoadError';
 
 // Productividad = horas de actividades registradas / (24 - horas de sueño
 // de ese día). El sueño se muestra como dato estadístico (cuánto dormiste),
 // nunca como parte de la productividad -- ver GetDailyProductivityUseCase
 // en el backend para el detalle de cómo se evita contar dos veces el
 // horario de una rutina de sueño vinculada a una actividad.
-export function DailyProductivityCard({ dateIso }: { dateIso: string }) {
+// `version` changes when hours of the day are saved, to read the figure again.
+export function DailyProductivityCard({ dateIso, version }: { dateIso: string; version: number }) {
   const { accessToken } = useAuth();
   const [data, setData] = useState<DailyProductivity | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    // The previous figure stays on screen while the new one arrives.
     let cancelled = false;
-    setData(null);
-    activitiesApi.getDailyProductivity(dateIso, accessToken).then((result) => {
-      if (!cancelled) setData(result);
-    });
+    setHasFailed(false);
+    activitiesApi
+      .getDailyProductivity(dateIso, accessToken)
+      .then((result) => {
+        if (!cancelled) setData(result);
+      })
+      .catch(() => {
+        if (!cancelled) setHasFailed(true);
+      });
     return () => {
       cancelled = true;
     };
-  }, [dateIso, accessToken]);
+  }, [dateIso, accessToken, attempt, version]);
 
+  if (hasFailed) {
+    return <LoadError message="No se pudo cargar la productividad del día." onRetry={() => setAttempt((value) => value + 1)} />;
+  }
   if (!data) return null;
 
   return (

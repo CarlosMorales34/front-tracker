@@ -9,6 +9,8 @@ export interface WorkoutExercise {
   isBodyweight: boolean;
   sets: number;
   reps: number[];
+  // One weight per set. Missing only in responses cached before per-set weights.
+  setWeights?: (number | null)[];
 }
 
 export interface Workout {
@@ -20,6 +22,32 @@ export interface Workout {
   exercises: WorkoutExercise[];
 }
 
+// What the user did the last time they trained an exercise.
+export interface LastExercisePerformance {
+  exerciseId: string | null;
+  name: string;
+  workoutDate: string;
+  weight: number | null;
+  isBodyweight: boolean;
+  sets: number;
+  reps: number[];
+  setWeights?: (number | null)[];
+}
+
+export interface DatedRecord {
+  value: number;
+  date: string;
+}
+
+// Personal records of one exercise over the whole history.
+export interface ExerciseRecords {
+  exerciseId: string | null;
+  name: string;
+  maxWeight: DatedRecord | null;
+  bestOneRepMax: (DatedRecord & { weight: number; reps: number }) | null;
+  bestBodyweightReps: DatedRecord | null;
+}
+
 export interface CreateWorkoutExerciseInput {
   exerciseId?: string | null;
   name: string;
@@ -27,6 +55,8 @@ export interface CreateWorkoutExerciseInput {
   isBodyweight: boolean;
   sets: number;
   reps: number[];
+  // Sent only when the sets differ.
+  setWeights?: (number | null)[];
 }
 
 export interface CreateWorkoutInput {

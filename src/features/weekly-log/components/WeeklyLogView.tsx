@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/context/AuthContext';
 import { CaretDownIcon } from '../../../shared/components/icons/icons';
 import { useConfirm } from '../../../shared/components/ui/ConfirmProvider';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
+import { OfflineQueuedError } from '../../../shared/lib/api-client';
 import { weeklyLogApi } from '../services/weekly-log.api';
 import { AnnualCounter, AnnualProductivitySummary, WeekDetail, WeeklyTrend } from '../types/weekly-log.types';
 import { formatPercent } from '../utils/format';
@@ -27,23 +28,33 @@ export function WeeklyLogView() {
   const [trend, setTrend] = useState<WeeklyTrend | null>(null);
   const [counters, setCounters] = useState<AnnualCounter[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [failedWeek, setFailedWeek] = useState<number | null>(null);
+  // Late responses from an earlier year or week are ignored.
+  const loadRequest = useRef(0);
+  const weekRequest = useRef(0);
   const [weekDetail, setWeekDetail] = useState<WeekDetail | null>(null);
   const [isCounterModalOpen, setCounterModalOpen] = useState(false);
 
   const load = useCallback(async () => {
+    const request = ++loadRequest.current;
     setIsLoading(true);
+    setLoadFailed(false);
+    setFailedWeek(null);
     try {
       const [yearSummary, yearCounters, monthlyTrend] = await Promise.all([
         weeklyLogApi.getYear(year, accessToken),
         weeklyLogApi.listCounters(year, accessToken),
         weeklyLogApi.getTrend(accessToken),
       ]);
+      if (request !== loadRequest.current) return;
       setSummary(yearSummary);
       setCounters(yearCounters);
       setTrend(monthlyTrend);
+    } catch {
+      if (request === loadRequest.current) setLoadFailed(true);
     } finally {
-      setIsLoading(false);
+      if (request === loadRequest.current) setIsLoading(false);
     }
   }, [year, accessToken]);
 
@@ -52,39 +63,76 @@ export function WeeklyLogView() {
   }, [accessToken, load]);
 
   const handleSelectWeek = async (weekNumber: number) => {
-    setSelectedWeek(weekNumber);
-    setWeekDetail(await weeklyLogApi.getWeek(year, weekNumber, accessToken));
+    const request = ++weekRequest.current;
+    setFailedWeek(null);
+    try {
+      const detail = await weeklyLogApi.getWeek(year, weekNumber, accessToken);
+      if (request === weekRequest.current) setWeekDetail(detail);
+    } catch {
+      if (request === weekRequest.current) setFailedWeek(weekNumber);
+    }
   };
 
+  // Throws when the note was neither saved nor queued, so the modal keeps it.
   const handleSaveNotes = async (notes: string) => {
-    if (selectedWeek === null) return;
-    await weeklyLogApi.setWeekNotes(year, selectedWeek, notes, accessToken);
-    setSelectedWeek(null);
+    if (!weekDetail) return;
+    try {
+      await weeklyLogApi.setWeekNotes(weekDetail.year, weekDetail.weekNumber, notes, accessToken);
+    } catch (error) {
+      if (!(error instanceof OfflineQueuedError)) throw error;
+    }
     setWeekDetail(null);
   };
 
   const handleCreateCounter = async (name: string, value: number) => {
-    await weeklyLogApi.createCounter(name, year, value, accessToken);
+    try {
+      await weeklyLogApi.createCounter(name, year, value, accessToken);
+    } catch (error) {
+      if (!(error instanceof OfflineQueuedError)) throw error;
+      setCounterModalOpen(false);
+      return;
+    }
     setCounterModalOpen(false);
     // Recarga en vez de solo appendear: el POST no trae previousYearValue
     // (ver comentario en weekly-log.api.ts), así que solo el GET tiene el
     // dato correcto si de verdad existe un contador con ese nombre el año
     // anterior.
-    setCounters(await weeklyLogApi.listCounters(year, accessToken));
+    try {
+      setCounters(await weeklyLogApi.listCounters(year, accessToken));
+    } catch {
+      setLoadFailed(true);
+    }
   };
 
   const handleDeleteCounter = async (id: string) => {
     const counter = counters.find((c) => c.id === id);
     const ok = await confirm(`Estás a punto de borrar el contador "${counter?.name ?? ''}". ¿Estás seguro?`);
     if (!ok) return;
-    await weeklyLogApi.deleteCounter(id, accessToken);
+    try {
+      await weeklyLogApi.deleteCounter(id, accessToken);
+    } catch (error) {
+      if (!(error instanceof OfflineQueuedError)) throw error;
+    }
     setCounters((prev) => prev.filter((c) => c.id !== id));
   };
 
-  if (isLoading || !summary) {
+  if (isLoading) {
     return (
       <div className={uiStyles.page}>
         <p className={uiStyles.cardNote}>Cargando…</p>
+      </div>
+    );
+  }
+
+  if (loadFailed || !summary) {
+    return (
+      <div className={uiStyles.page}>
+        <p className={uiStyles.cardNote} role="alert">
+          No se pudo cargar el registro semanal.
+        </p>
+        <button type="button" className={uiStyles.modalPrimaryButton} style={{ alignSelf: 'flex-start' }} onClick={load}>
+          Reintentar
+        </button>
       </div>
     );
   }
@@ -135,6 +183,14 @@ export function WeeklyLogView() {
           Mapa de semanas
         </p>
         <WeekHeatmap weeks={summary.weeks} onSelectWeek={handleSelectWeek} />
+        {failedWeek !== null && (
+          <p className={uiStyles.cardNote} role="alert" style={{ marginTop: '0.5rem' }}>
+            No se pudo cargar la semana {failedWeek}.{' '}
+            <button type="button" className={uiStyles.modalCancelButton} onClick={() => handleSelectWeek(failedWeek)}>
+              Reintentar
+            </button>
+          </p>
+        )}
       </div>
 
       <WeeksList weeks={summary.weeks} onSelectWeek={handleSelectWeek} />
@@ -148,7 +204,14 @@ export function WeeklyLogView() {
         onDelete={handleDeleteCounter}
       />
 
-      {weekDetail && <WeekDetailModal detail={weekDetail} onClose={() => { setSelectedWeek(null); setWeekDetail(null); }} onSaveNotes={handleSaveNotes} />}
+      {weekDetail && (
+        <WeekDetailModal
+          key={`${weekDetail.year}-${weekDetail.weekNumber}`}
+          detail={weekDetail}
+          onClose={() => setWeekDetail(null)}
+          onSaveNotes={handleSaveNotes}
+        />
+      )}
       {isCounterModalOpen && <AddCounterModal onClose={() => setCounterModalOpen(false)} onCreate={handleCreateCounter} />}
     </div>
   );

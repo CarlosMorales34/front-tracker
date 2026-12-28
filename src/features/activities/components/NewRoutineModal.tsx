@@ -4,13 +4,14 @@ import { FormEvent, useState } from 'react';
 import { Activity, Category, RoutineType } from '../types/activities.types';
 import { ActivityLinkSelect } from './ActivityLinkSelect';
 import styles from './activities.module.css';
-import { Modal } from './Modal';
+import { Modal } from '../../../shared/components/ui/Modal';
+import { FAILED_SAVE_NOTICE, confirmDiscard } from '../utils/save';
 
 interface NewRoutineModalProps {
   categories: Category[];
   activities: Activity[];
   onClose: () => void;
-  onCreate: (name: string, type: RoutineType, linkedActivityId: string | null, isSleep: boolean) => void;
+  onCreate: (name: string, type: RoutineType, linkedActivityId: string | null, isSleep: boolean) => Promise<boolean>;
 }
 
 export function NewRoutineModal({ categories, activities, onClose, onCreate }: NewRoutineModalProps) {
@@ -21,14 +22,27 @@ export function NewRoutineModal({ categories, activities, onClose, onCreate }: N
   const [linkedActivityId, setLinkedActivityId] = useState<string | null>(null);
   const [isSleep, setIsSleep] = useState(false);
 
-  const handleSubmit = (event: FormEvent) => {
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const hasUnsavedChanges = name.trim() !== '' || type !== 'range' || linkedActivityId !== null || isSleep;
+  const handleCancel = () => {
+    if (confirmDiscard(hasUnsavedChanges)) onClose();
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
-    onCreate(name.trim(), type, linkedActivityId, isSleep);
+    if (!name.trim() || isSaving) return;
+    setIsSaving(true);
+    setHasFailed(false);
+    // On success the parent closes the modal.
+    if (!(await onCreate(name.trim(), type, linkedActivityId, isSleep))) {
+      setHasFailed(true);
+      setIsSaving(false);
+    }
   };
 
   return (
-    <Modal title="Nueva rutina fija" onClose={onClose}>
+    <Modal title="Nueva rutina fija" onClose={onClose} hasUnsavedChanges={hasUnsavedChanges}>
       <form onSubmit={handleSubmit} className={styles.modalForm}>
         <label className={styles.modalLabel}>
           Nombre
@@ -82,11 +96,13 @@ export function NewRoutineModal({ categories, activities, onClose, onCreate }: N
           </>
         )}
 
+        {hasFailed && <p className={styles.cardNote} role="alert">{FAILED_SAVE_NOTICE}</p>}
+
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <button type="button" className={styles.modalCancelButton} onClick={handleCancel}>
             Cancelar
           </button>
-          <button type="submit" className={styles.modalPrimaryButton}>
+          <button type="submit" className={styles.modalPrimaryButton} disabled={isSaving}>
             Crear rutina
           </button>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 
 interface ReconcileWalletModalProps {
@@ -63,9 +63,9 @@ export function ReconcileWalletModal({ currentBalance, currencySymbol, onClose, 
           />
         </label>
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton}>
             Conciliar
           </button>

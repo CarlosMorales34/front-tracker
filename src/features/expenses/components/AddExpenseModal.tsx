@@ -1,25 +1,29 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
+import { ExpenseCategory } from '../types/expenses.types';
+import { UNCATEGORIZED_NAME } from '../utils/charts';
 
 interface AddExpenseModalProps {
   title: string;
   currencySymbol: string;
+  categories: ExpenseCategory[];
   onClose: () => void;
-  onCreate: (name: string, amount: number) => void;
+  onCreate: (name: string, amount: number, categoryId: string | null) => void;
 }
 
-export function AddExpenseModal({ title, currencySymbol, onClose, onCreate }: AddExpenseModalProps) {
+export function AddExpenseModal({ title, currencySymbol, categories, onClose, onCreate }: AddExpenseModalProps) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
+  const [categoryId, setCategoryId] = useState('');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const parsedAmount = Number(amount);
     if (!name.trim() || !Number.isFinite(parsedAmount)) return;
-    onCreate(name.trim(), parsedAmount);
+    onCreate(name.trim(), parsedAmount, categoryId || null);
   };
 
   return (
@@ -48,10 +52,23 @@ export function AddExpenseModal({ title, currencySymbol, onClose, onCreate }: Ad
             data-tour="expense-amount-input"
           />
         </label>
+        {categories.length > 0 && (
+          <label className={styles.modalLabel}>
+            Categoría
+            <select className={styles.modalInput} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+              <option value="">{UNCATEGORIZED_NAME}</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton}>
             Agregar
           </button>

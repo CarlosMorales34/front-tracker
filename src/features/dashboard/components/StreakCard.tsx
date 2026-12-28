@@ -16,7 +16,8 @@ export function StreakCard({ days, hasData }: StreakCardProps) {
         </p>
       ) : (
         <p className={styles.cardNote}>
-          Estamos conociéndote para ayudarte a mejorar. Registra al menos una actividad hoy para empezar tu racha.
+          Registra una actividad o un horario de rutina para empezar tu racha. Si se te pasó un día, agrégalo en
+          Actividades.
         </p>
       )}
     </Link>

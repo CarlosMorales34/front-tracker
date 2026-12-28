@@ -4,6 +4,7 @@ import {
   DebtPayment,
   FinanceAdjustment,
   FinanceAnnualIncome,
+  FinanceOutlook,
   FinanceSettings,
   FinanceWeekSummary,
   MoneyEntry,
@@ -119,4 +120,28 @@ export const financeApi = {
 
   getSavingsSummary: (year: number, accessToken?: string | null): Promise<SavingsSummary> =>
     apiFetch<SavingsSummary>(`/api/finance/savings-summary?year=${year}`, { headers: authHeaders(accessToken) }),
+
+  getOutlook: (accessToken?: string | null): Promise<FinanceOutlook> =>
+    apiFetch<FinanceOutlook>('/api/finance/outlook', { headers: authHeaders(accessToken) }),
+
+  // Safe to repeat: the server counts each occurrence once.
+  confirmExpectedIncome: (seriesKey: string, date: string, accessToken?: string | null): Promise<{ alreadyConfirmed: boolean }> =>
+    apiFetch<{ alreadyConfirmed: boolean }>('/api/finance/expected-income/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ seriesKey, date }),
+      headers: authHeaders(accessToken),
+    }),
+
+  // 'occurrence' = it did not arrive; 'series' = not expected any more.
+  dismissExpectedIncome: (
+    seriesKey: string,
+    date: string,
+    scope: 'occurrence' | 'series',
+    accessToken?: string | null,
+  ): Promise<{ alreadyDismissed: boolean }> =>
+    apiFetch<{ alreadyDismissed: boolean }>('/api/finance/expected-income/dismiss', {
+      method: 'POST',
+      body: JSON.stringify({ seriesKey, date, scope }),
+      headers: authHeaders(accessToken),
+    }),
 };

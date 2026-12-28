@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import { PlusIcon, TrashIcon } from '../../../shared/components/icons/icons';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { clearDraft, loadDraft, saveDraft } from '../../../shared/lib/local-draft';
@@ -75,6 +75,8 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
 
   const [pendingDraft, setPendingDraft] = useState<RoutineDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(isEditing);
+  // Set by edits made with buttons; typing is detected by Modal.
+  const [editedByButton, setEditedByButton] = useState(false);
 
   useEffect(() => {
     if (isEditing) return;
@@ -91,6 +93,7 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
     setDraftExercises(pendingDraft.draftExercises);
     nextIdRef.current = pendingDraft.draftExercises.length;
     setPendingDraft(null);
+    setEditedByButton(true);
   };
 
   const discardDraft = () => {
@@ -115,11 +118,19 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
   };
 
   const removeDraftExercise = (id: number) => {
+    setEditedByButton(true);
     setDraftExercises((prev) => prev.filter((ex) => ex.id !== id));
   };
 
   const updateExercise = (id: number, changes: Partial<DraftRoutineExercise>) => {
     setDraftExercises((prev) => prev.map((ex) => (ex.id === id ? { ...ex, ...changes } : ex)));
+  };
+
+  // Closing a new routine discards it, so its draft goes too. An older draft
+  // still waiting for an answer was not part of this form and stays.
+  const handleClose = () => {
+    if (!isEditing && !pendingDraft) clearDraft(DRAFT_KEY);
+    onClose();
   };
 
   const handleSave = async () => {
@@ -152,7 +163,7 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
   };
 
   return (
-    <Modal title={isEditing ? 'Editar rutina' : 'Nueva rutina'} onClose={onClose}>
+    <Modal title={isEditing ? 'Editar rutina' : 'Nueva rutina'} onClose={handleClose} hasUnsavedChanges={editedByButton || undefined}>
       <div className={uiStyles.modalForm}>
         {pendingDraft && (
           <div className={uiStyles.card} style={{ padding: '0.85rem 1rem' }}>
@@ -260,9 +271,9 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
 
         <div className={`${uiStyles.modalActions} ${styles.trainingModalActions}`}>
           {saveError && <p role="alert">{saveError}</p>}
-          <button type="button" className={uiStyles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={uiStyles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="button" className={uiStyles.modalPrimaryButton} onClick={handleSave} disabled={isSaving}>
             {isEditing ? 'Guardar cambios' : 'Crear rutina'}
           </button>

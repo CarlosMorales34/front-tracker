@@ -286,6 +286,11 @@
   flex-wrap: wrap;
 }
 
+/* On a narrow phone the name takes its own line before it gets squeezed. */
+.creditCardTopRow > input:first-child {
+  flex: 1 1 9rem;
+}
+
 .creditCardBottomRow {
   display: flex;
   align-items: flex-end;
@@ -334,3 +339,82 @@
   outline: none;
   border-color: var(--color-accent);
 }
+
+/* --- Resumen: available money until the next income --- */
+
+.outlookRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--color-text);
+  padding: 0.3rem 0;
+}
+
+.outlookRowDetail {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.linkGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.linkButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pendingIncome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-text);
+  padding: 0.3rem 0;
+}
+
+/* --- Tarjetas: corte, próximo pago y compras a meses --- */
+
+.cardDates {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+}
+
+.purchaseRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0 0.45rem 0.6rem;
+  border-left: 2px solid var(--color-border);
+}
+
+.purchaseInfo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.simulatorResult {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+

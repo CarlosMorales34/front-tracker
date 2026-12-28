@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useState } from 'react';
+import { ReminderNotifier } from '../../../features/reminders/components/ReminderNotifier';
 import { OfflineIndicator } from '../ui/OfflineIndicator';
 import { BottomTabBar } from './BottomTabBar';
 import { OverflowMenu } from './OverflowMenu';
@@ -31,6 +32,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </div>
       <main className={styles.content}>
         <OfflineIndicator />
+        <ReminderNotifier />
         {children}
       </main>
       <BottomTabBar

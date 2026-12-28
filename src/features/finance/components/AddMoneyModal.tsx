@@ -1,20 +1,22 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 import { MoneyEntryRecurrence, RECURRENCE_LABELS } from '../types/finance.types';
 
 interface AddMoneyModalProps {
   title: string;
   currencySymbol: string;
+  // Server without migration 040 cannot store the quincena recurrence.
+  semimonthlyAvailable?: boolean;
   onClose: () => void;
   onCreate: (name: string, amount: number, recurrence: MoneyEntryRecurrence) => void;
 }
 
 const RECURRENCE_OPTIONS = Object.entries(RECURRENCE_LABELS) as [MoneyEntryRecurrence, string][];
 
-export function AddMoneyModal({ title, currencySymbol, onClose, onCreate }: AddMoneyModalProps) {
+export function AddMoneyModal({ title, currencySymbol, semimonthlyAvailable = true, onClose, onCreate }: AddMoneyModalProps) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [recurrence, setRecurrence] = useState<MoneyEntryRecurrence>('unique');
@@ -59,7 +61,7 @@ export function AddMoneyModal({ title, currencySymbol, onClose, onCreate }: AddM
             value={recurrence}
             onChange={(event) => setRecurrence(event.target.value as MoneyEntryRecurrence)}
           >
-            {RECURRENCE_OPTIONS.map(([value, label]) => (
+            {RECURRENCE_OPTIONS.filter(([value]) => semimonthlyAvailable || value !== 'semimonthly').map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -67,9 +69,9 @@ export function AddMoneyModal({ title, currencySymbol, onClose, onCreate }: AddM
           </select>
         </label>
         <div className={styles.modalActions}>
-          <button type="button" className={styles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton}>
             Agregar
           </button>

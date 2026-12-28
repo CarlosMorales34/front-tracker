@@ -58,3 +58,127 @@
   outline: none;
   border-bottom-color: var(--color-accent);
 }
+
+/* --- Categorías --- */
+
+.dailyRow {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.5rem;
+}
+
+.dailyRow:last-child {
+  border-bottom: none;
+}
+
+/* La línea separa gastos, no el nombre de su categoría. */
+.dailyRow > div:first-child {
+  border-bottom: none;
+}
+
+.categorySelect {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-family: inherit;
+}
+
+.categorySelect:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.newCategoryRow {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.newCategoryRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+.errorNote {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-danger);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.textButton {
+  border: none;
+  background: transparent;
+  padding: 0.3rem 0;
+  color: var(--color-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* --- Gráficas (barras en CSS, sirven en pantallas angostas) --- */
+
+.chartList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chartMonth {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.barRow {
+  margin-bottom: 0.35rem;
+}
+
+.barHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.barLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barValue {
+  flex-shrink: 0;
+  color: var(--color-text);
+}
+
+.barTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+.barFillExpense {
+  background: var(--color-danger);
+}

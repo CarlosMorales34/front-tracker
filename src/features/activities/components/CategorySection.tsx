@@ -19,6 +19,17 @@ interface CategorySectionProps {
   onDeleteCategory: () => void;
   onDeleteActivity: (activityId: string) => void;
   suggestionsByActivityId: Map<string, ActivitySuggestion>;
+  // Day whose times are shown; rows reset their editor when it changes.
+  dateIso: string;
+  isToday: boolean;
+  goalViewByActivityId: Map<string, GoalView>;
+  canSetGoals: boolean;
+  onEditGoal: (activityId: string) => void;
+}
+
+export interface GoalView {
+  label: string;
+  percent: number;
 }
 
 export function CategorySection({
@@ -35,6 +46,11 @@ export function CategorySection({
   onDeleteCategory,
   onDeleteActivity,
   suggestionsByActivityId,
+  dateIso,
+  isToday,
+  goalViewByActivityId,
+  canSetGoals,
+  onEditGoal,
 }: CategorySectionProps) {
   const totalToday = sumHours(activities.map((activity) => activity.todayHours));
 
@@ -49,7 +65,7 @@ export function CategorySection({
           </span>
         </button>
         <div className={styles.categoryHeaderRight}>
-          <span className={styles.categoryTotal}>{formatHours(totalToday)}h hoy</span>
+          <span className={styles.categoryTotal}>{formatHours(totalToday)}h {isToday ? 'hoy' : 'ese día'}</span>
           <div className={styles.reorderButtons}>
             <button
               type="button"
@@ -85,7 +101,7 @@ export function CategorySection({
         <div className={styles.collapseInner}>
           <div className={styles.plainList}>
             {activities.map((activity, index) => (
-              <div key={activity.id} data-tour="activities-activity-row">
+              <div key={`${activity.id}-${dateIso}`} data-tour="activities-activity-row">
                 <ActivityRow
                   activity={activity}
                   canMoveUp={index > 0}
@@ -95,6 +111,9 @@ export function CategorySection({
                   onSaveTimes={(times) => onSaveTimes(activity.id, times)}
                   onDelete={() => onDeleteActivity(activity.id)}
                   suggestion={suggestionsByActivityId.get(activity.id)}
+                  goalView={goalViewByActivityId.get(activity.id)}
+                  canSetGoal={canSetGoals}
+                  onEditGoal={() => onEditGoal(activity.id)}
                 />
               </div>
             ))}
@@ -147,6 +166,9 @@ function ActivityRow({
   onSaveTimes,
   onDelete,
   suggestion,
+  goalView,
+  canSetGoal,
+  onEditGoal,
 }: {
   activity: Activity;
   canMoveUp: boolean;
@@ -156,11 +178,19 @@ function ActivityRow({
   onSaveTimes: (times: { start: string; end: string }[]) => Promise<void>;
   onDelete: () => void;
   suggestion?: ActivitySuggestion;
+  goalView?: GoalView;
+  canSetGoal: boolean;
+  onEditGoal: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<DraftTime[]>(() => toManualDraft(activity.todayTimes));
 
   const routineTimes = activity.todayTimes.filter((time) => time.source === 'routine');
+  // Every usual block of the day, so one tap fills the whole form.
+  const suggestedBlocks =
+    suggestion?.suggestedStartTime && suggestion.suggestedEndTime
+      ? [{ start: suggestion.suggestedStartTime, end: suggestion.suggestedEndTime }, ...(suggestion.additionalBlocks ?? [])]
+      : [];
 
   const openEditor = () => {
     setDraft(toManualDraft(activity.todayTimes));
@@ -253,24 +283,30 @@ function ActivityRow({
         </button>
       </div>
 
+      {goalView && (
+        <button type="button" className={styles.goalLine} onClick={onEditGoal} aria-label={`Meta de ${activity.name}: ${goalView.label}`}>
+          <span className={styles.progressTrack}>
+            <span className={styles.goalFill} style={{ transform: `scaleX(${goalView.percent / 100})` }} />
+          </span>
+          <span className={styles.cardNote}>{goalView.label}</span>
+        </button>
+      )}
+
       {isEditing && (
         <div className={styles.routineEditor}>
-          {suggestion?.suggestedStartTime &&
-            suggestion.suggestedEndTime &&
-            draft.every((row) => !row.start && !row.end) && (
-              <button
-                type="button"
-                className={styles.suggestionFillChip}
-                onClick={() => {
-                  const filled = [{ start: suggestion.suggestedStartTime!, end: suggestion.suggestedEndTime! }];
-                  setDraft(filled);
-                  save(filled);
-                }}
-              >
-                <span className={styles.suggestionFillLabel}>Sugerido</span>
-                {suggestion.suggestedStartTime}–{suggestion.suggestedEndTime}
-              </button>
-            )}
+          {suggestedBlocks.length > 0 && draft.every((row) => !row.start && !row.end) && (
+            <button
+              type="button"
+              className={styles.suggestionFillChip}
+              onClick={() => {
+                setDraft(suggestedBlocks);
+                save(suggestedBlocks);
+              }}
+            >
+              <span className={styles.suggestionFillLabel}>Sugerido</span>
+              {suggestedBlocks.map((block) => `${block.start}–${block.end}`).join(' · ')}
+            </button>
+          )}
 
           {routineTimes.length > 0 && (
             <p className={styles.cardNote}>
@@ -321,6 +357,11 @@ function ActivityRow({
             <button type="button" className={styles.routineAddTurnButton} onClick={addRow}>
               <PlusIcon width={14} height={14} /> Agregar turno
             </button>
+            {canSetGoal && !goalView && (
+              <button type="button" className={styles.routineAddTurnButton} onClick={onEditGoal}>
+                <PlusIcon width={14} height={14} /> Meta semanal
+              </button>
+            )}
             <button
               type="button"
               className={styles.iconOnlyButton}

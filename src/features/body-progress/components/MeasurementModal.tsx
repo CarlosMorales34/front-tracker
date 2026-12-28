@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { Modal } from '../../../shared/components/ui/Modal';
+import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import { sanitizeDecimal } from '../../../shared/lib/numeric-input';
 import { BodyMeasurement, MeasurementFields } from '../types/body-progress.types';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
@@ -157,9 +157,9 @@ export function MeasurementModal({ measurement, onClose, onSave }: MeasurementMo
         {error && <p className={uiStyles.cardNote} style={{ color: 'var(--color-danger)' }}>{error}</p>}
 
         <div className={uiStyles.modalActions}>
-          <button type="button" className={uiStyles.modalCancelButton} onClick={onClose}>
+          <ModalCancelButton className={uiStyles.modalCancelButton}>
             Cancelar
-          </button>
+          </ModalCancelButton>
           <button type="submit" className={uiStyles.modalPrimaryButton} disabled={isSaving}>
             {isSaving ? 'Guardando…' : isEditing ? 'Guardar cambios' : 'Registrar'}
           </button>

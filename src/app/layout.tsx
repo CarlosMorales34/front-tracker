@@ -1,7 +1,8 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { AuthProvider } from '../features/auth/context/AuthContext';
 import { OnboardingProvider } from '../features/onboarding/OnboardingProvider';
+import { ServiceWorkerRegister } from '../shared/components/ServiceWorkerRegister';
 import { ConfirmProvider } from '../shared/components/ui/ConfirmProvider';
 import { ThemeProvider } from '../shared/theme/theme-context';
 import './globals.css';
@@ -9,6 +10,15 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'vitalis',
   description: 'Tu app personal de auto-seguimiento de métricas',
+  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'vitalis' },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f4f4f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d0b14' },
+  ],
 };
 
 // Se ejecuta antes de la hidratación (strategy="beforeInteractive") para
@@ -47,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </ConfirmProvider>
           </AuthProvider>
         </ThemeProvider>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

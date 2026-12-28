@@ -1,4 +1,4 @@
-import { DayChip } from '../types/activities.types';
+import type { DayChip } from '../types/activities.types';
 
 const WEEKDAY_LABELS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
 const MONTH_LABELS = [
@@ -41,6 +41,23 @@ export function getCurrentWeekDayChips(today: Date = new Date()): DayChip[] {
       dayNumber: date.getDate(),
     };
   });
+}
+
+// The Saturday-to-Friday week that contains `dateIso`.
+export function getWeekDayChips(dateIso: string): DayChip[] {
+  return getCurrentWeekDayChips(parseDateOnly(dateIso));
+}
+
+export function getWeekStartIso(dateIso: string): string {
+  return getWeekDayChips(dateIso)[0]!.dateIso;
+}
+
+// Moves whole weeks, never into a week after the one of `todayIso` nor onto a
+// day that has not happened yet.
+export function shiftWeekIso(dateIso: string, weeks: number, todayIso: string): string {
+  const target = addDaysIso(dateIso, weeks * 7);
+  if (getWeekStartIso(target) > getWeekStartIso(todayIso)) return dateIso;
+  return target > todayIso ? todayIso : target;
 }
 
 export function formatDateRangeLabel(days: DayChip[]): string {

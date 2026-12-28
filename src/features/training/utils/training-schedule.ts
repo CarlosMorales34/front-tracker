@@ -1,5 +1,5 @@
 import { getTodayIso, getWeekDayChips, getWeekdayOfDateIso } from '../../../shared/lib/week';
-import { CatalogExercise, WorkoutRoutine } from '../types/workout.types';
+import type { CatalogExercise, WorkoutRoutine } from '../types/workout.types';
 
 export const TRAINING_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
@@ -24,7 +24,7 @@ export function routinesForDate(routines: WorkoutRoutine[], dateIso: string): Wo
   return routines.filter(routine => (routine.weekdays ?? (routine.weekday === null ? [] : [routine.weekday])).includes(weekday));
 }
 
-function exerciseKey(name: string): string {
+export function exerciseKey(name: string): string {
   return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
@@ -32,4 +32,9 @@ export function catalogForRoutines(catalog: CatalogExercise[], routines: Workout
   const ids = new Set(routines.flatMap(routine => routine.exercises.flatMap(exercise => exercise.exerciseId ? [exercise.exerciseId] : [])));
   const names = new Set(routines.flatMap(routine => routine.exercises.map(exercise => exerciseKey(exercise.name))));
   return catalog.filter(exercise => ids.has(exercise.id) || names.has(exerciseKey(exercise.name)) || exercise.aliases.some(alias => names.has(exerciseKey(alias))));
+}
+
+// A day without a routine has nothing to narrow the picker with.
+export function pickerCatalog(catalog: CatalogExercise[], routines: WorkoutRoutine[], showAll: boolean): CatalogExercise[] {
+  return showAll || routines.length === 0 ? catalog : catalogForRoutines(catalog, routines);
 }

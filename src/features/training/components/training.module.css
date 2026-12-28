@@ -466,3 +466,175 @@
 .catalogActions input, .catalogActions select { flex: 1 1 180px; min-width: 0; }
 .trainingModalActions { bottom: 0; margin-bottom: 0; z-index: 1; }
 .scheduleToggle { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.85rem; color: var(--color-text-secondary); }
+
+/* --- Workout form: one row per set --- */
+
+.setGrid {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.setGrid[data-bodyweight='true'] {
+  grid-template-columns: 1.25rem minmax(0, 12rem);
+}
+
+/* The row's cells belong to the parent grid. */
+.setRow {
+  display: contents;
+}
+
+.setColumnLabel {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.stepper button,
+.restStep {
+  width: 1.75rem;
+  min-height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 1rem;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stepper input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4rem 0.1rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  text-align: center;
+  font-family: inherit;
+}
+
+.recordFlag {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+/* --- Rest timer, kept in the sticky footer so it is always at hand --- */
+
+.workoutActions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
+/* Same row the footer had before the rest timer joined it. */
+.workoutButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* "Guardar entrenamiento" must stay on one line on a 360px phone. */
+.workoutButtons > button {
+  white-space: nowrap;
+}
+
+.workoutButtons > button:first-child {
+  padding-inline: 0.5rem;
+}
+
+.workoutButtons > button:last-child {
+  padding-inline: 1rem;
+}
+
+@media (max-width: 380px) {
+  .workoutButtons > button:first-child {
+    padding-inline: 0.25rem;
+  }
+
+  .workoutButtons > button:last-child {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* The timer row already makes this footer tall. */
+.workoutActions.trainingModalActions {
+  padding-block: 0.9rem calc(0.9rem + env(safe-area-inset-bottom));
+}
+
+.restTimer {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.restTimer > button:last-child {
+  padding-inline: 0.55rem;
+}
+
+.restTimer button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.restLabel {
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.2;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.restTime {
+  min-width: 2.9rem;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.workoutSaveError {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* --- Personal records --- */
+
+.recordsCard {
+  margin-bottom: 1rem;
+}
+
+.recordsCard summary {
+  cursor: pointer;
+}
+
+.recordRow {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-text);
+}
+
+.recordRow span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-text-secondary);
+}

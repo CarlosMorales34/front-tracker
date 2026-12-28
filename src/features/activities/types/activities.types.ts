@@ -76,3 +76,10 @@ export interface ActivityLog {
   hours: number;
   note: string | null;
 }
+
+export interface ActivityGoal {
+  activityId: string;
+  weeklyHours: number;
+  // Weekdays off, 0 = Sunday ... 6 = Saturday.
+  restDays: number[];
+}

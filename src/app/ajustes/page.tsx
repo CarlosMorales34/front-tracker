@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../features/auth/context/AuthContext';
 import { UserModules } from '../../features/auth/types/auth.types';
+import { DataTransferSection } from '../../features/data-transfer/components/DataTransferSection';
 import { useOnboarding } from '../../features/onboarding/OnboardingProvider';
+import { ReminderSettings } from '../../features/reminders/components/ReminderSettings';
 import { DashboardShell } from '../../shared/components/layout/DashboardShell';
 import { Spinner } from '../../shared/components/ui/Spinner';
 import uiStyles from '../../shared/components/ui/ui.module.css';
@@ -98,9 +100,11 @@ export default function AjustesPage() {
       <div className={dashboardStyles.page}>
         <section className={dashboardStyles.card}>
           <p className={dashboardStyles.cardLabel}>Ajustes</p>
-          <p className={dashboardStyles.cardNote}>Todavía no está conectada. Se irá llenando conforme construyamos esta sección.</p>
+          <p className={dashboardStyles.cardNote}>Aquí eliges qué ver, tus recordatorios y el respaldo de tus datos.</p>
         </section>
         <ModulesSection />
+        <ReminderSettings />
+        <DataTransferSection />
         <section className={dashboardStyles.card}>
           <p className={dashboardStyles.cardLabel}>Recorrido de bienvenida</p>
           <p className={dashboardStyles.cardNote}>Vuelve a ver la explicación guiada de cómo funciona cada sección de la app.</p>
