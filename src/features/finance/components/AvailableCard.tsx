@@ -204,6 +204,7 @@ export function AvailableCard({ refreshKey, onConfirmed }: AvailableCardProps) {
             {commitment.name}
             <span className={styles.outlookRowDetail}>
               {commitment.type === 'credit_card' ? 'Pago de tarjeta' : 'Gasto programado'} · {formatDate(commitment.date)}
+              {commitment.date < getTodayIso() && ' · Vencido'}
               {commitment.installmentsAmount !== undefined &&
                 ` · incluye ${formatMoney(commitment.installmentsAmount, symbol)} a meses`}
             </span>

@@ -1,3 +1,4 @@
+import type { PlannedPayment } from '../../finance/types/payment-plan.types';
 import { nextMonthlyDate } from '../../finance/utils/cards';
 
 export type ReminderKind = 'card_cutoff' | 'card_due' | 'fixed_expense' | 'schedule';
@@ -15,7 +16,11 @@ export interface ReminderSources {
   today: string; // the user's local day, YYYY-MM-DD
   // null = could not be read: nothing is said about it.
   cards: { id: string; name: string; dueDay?: number | null; cutOffDay?: number | null; amountOwed: number }[] | null;
-  fixedExpenses: { id: string; name: string; dayOfMonth?: number | null }[] | null;
+  // Scheduled payments of the payment plan, which knows frequencies and what
+  // was already marked.
+  payments:
+    | Pick<PlannedPayment, 'type' | 'id' | 'name' | 'date' | 'status' | 'mode'>[]
+    | null;
   // The day known to have nothing logged, or null.
   missingScheduleDate: string | null;
 }
@@ -39,7 +44,7 @@ function upcoming(day: number | null | undefined, today: string): { date: string
 
 const when = (days: number) => (days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`);
 
-export function buildReminders({ today, cards, fixedExpenses, missingScheduleDate }: ReminderSources): Reminder[] {
+export function buildReminders({ today, cards, payments, missingScheduleDate }: ReminderSources): Reminder[] {
   const reminders: Reminder[] = [];
   for (const card of cards ?? []) {
     const cutOff = upcoming(card.cutOffDay, today);
@@ -64,16 +69,27 @@ export function buildReminders({ today, cards, fixedExpenses, missingScheduleDat
       });
     }
   }
-  for (const expense of fixedExpenses ?? []) {
-    const charge = upcoming(expense.dayOfMonth, today);
-    if (!charge) continue;
+  for (const payment of payments ?? []) {
+    // Card payments are reminded above, from the card itself.
+    if (payment.type !== 'scheduled' || payment.status === 'skipped') continue;
+    const manual = payment.mode === 'manual';
+    const days = Math.round((toUtc(payment.date) - toUtc(today)) / DAY_MS);
+    const overdue = payment.status === 'overdue';
+    // Once marked as paid there is nothing left to do. Today's automatic charge
+    // is already applied, and is still worth saying.
+    if (payment.status === 'paid' && (manual || days !== 0)) continue;
+    if (!overdue && (days < 0 || days > REMINDER_WINDOW_DAYS)) continue;
+    const upcomingDetail = manual
+      ? `Vence ${when(days)}`
+      : days === 0
+        ? 'Cobro de hoy'
+        : `Se cobra ${when(days)}`;
     reminders.push({
-      id: `fixed:${expense.id}:${charge.date}`,
+      id: `fixed:${payment.id}:${payment.date}`,
       kind: 'fixed_expense',
-      title: `Gasto fijo: ${expense.name}`,
-      // Today's charge may already be applied, so do not promise it is pending.
-      detail: charge.days === 0 ? 'Cobro de hoy' : `Se cobra ${when(charge.days)}`,
-      href: '/gastos',
+      title: `Gasto fijo: ${payment.name}`,
+      detail: overdue ? 'Pago vencido' : upcomingDetail,
+      href: manual ? '/finanzas/pagos' : '/gastos',
     });
   }
   if (missingScheduleDate) {

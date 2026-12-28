@@ -36,3 +36,20 @@
     padding: 0.45rem 1rem;
   }
 }
+
+/* Four or more tabs do not fit side by side on a phone: they share the width,
+   with the icon above the label. */
+@media (max-width: 699px) {
+  .tabToggle[data-fit] {
+    align-self: stretch;
+  }
+
+  .tabToggle[data-fit] a {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.4rem 0.1rem;
+    font-size: 0.72rem;
+  }
+}

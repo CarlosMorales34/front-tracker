@@ -1112,3 +1112,68 @@
 .goalLine .progressTrack {
   display: block;
 }
+
+.timerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.timerBarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.timerBarStop,
+.timerBarDiscard {
+  min-height: 2.5rem;
+  border-radius: 10px;
+  padding: 0 1rem;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.timerBarStop {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 600;
+}
+
+/* On a phone the hours go under the name, so the buttons never squeeze it. */
+@media (max-width: 699px) {
+  .activityRowTop {
+    flex-wrap: wrap;
+  }
+
+  .activityRowTop .routineTimes {
+    order: 1;
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+/* The bar sits at the top of every screen: leave room for the floating menu. */
+.timerBar {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 899px) {
+  .timerBar {
+    margin-right: 3.5rem;
+  }
+}

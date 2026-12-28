@@ -1,5 +1,8 @@
 import { apiFetch } from '../../../shared/lib/api-client';
 import type {
+  CreateFixedMonthlyExpenseInput,
+  UpdateFixedExpenseInput,
+  ExpenseConcept,
   DailyExpense,
   ExpenseCategory,
   ExpenseCategoryList,
@@ -16,6 +19,9 @@ function authHeaders(accessToken?: string | null): HeadersInit {
 export const expensesApi = {
   listDaily: (date: string, accessToken?: string | null): Promise<DailyExpense[]> =>
     apiFetch<DailyExpense[]>(`/api/expenses/daily?date=${date}`, { headers: authHeaders(accessToken) }),
+
+  listRecentConcepts: (accessToken?: string | null): Promise<ExpenseConcept[]> =>
+    apiFetch<ExpenseConcept[]>('/api/expenses/daily/recent', { headers: authHeaders(accessToken) }),
 
   createDaily: (
     name: string,
@@ -47,22 +53,16 @@ export const expensesApi = {
   listFixed: (accessToken?: string | null): Promise<FixedMonthlyExpense[]> =>
     apiFetch<FixedMonthlyExpense[]>('/api/expenses/fixed', { headers: authHeaders(accessToken) }),
 
-  createFixed: (
-    name: string,
-    amount: number,
-    dayOfMonth: number,
-    description: string | null,
-    accessToken?: string | null,
-  ): Promise<FixedMonthlyExpense> =>
+  createFixed: (input: CreateFixedMonthlyExpenseInput, accessToken?: string | null): Promise<FixedMonthlyExpense> =>
     apiFetch<FixedMonthlyExpense>('/api/expenses/fixed', {
       method: 'POST',
-      body: JSON.stringify({ name, amount, dayOfMonth, description }),
+      body: JSON.stringify(input),
       headers: authHeaders(accessToken),
     }),
 
   updateFixed: (
     id: string,
-    input: { name?: string; amount?: number; dayOfMonth?: number | null; description?: string | null },
+    input: UpdateFixedExpenseInput,
     accessToken?: string | null
   ): Promise<FixedMonthlyExpense> =>
     apiFetch<FixedMonthlyExpense>(`/api/expenses/fixed/${id}`, {

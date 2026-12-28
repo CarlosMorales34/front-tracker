@@ -8,7 +8,7 @@ import { clearDraft, loadDraft, saveDraft } from '../../../shared/lib/local-draf
 import { WEEKDAY_FULL_LABELS, getWeekdayOfDateIso } from '../../../shared/lib/week';
 import { CatalogExercise, CreateWorkoutInput, ExerciseRecords, LastExercisePerformance, UpdateWorkoutInput, Workout, WorkoutRoutine } from '../types/workout.types';
 import { ExercisePicker } from './ExercisePicker';
-import { RestTimer } from './RestTimer';
+import { RestTimer, RestTimerHandle } from './RestTimer';
 import { Stepper } from './Stepper';
 import { trainingErrorMessage } from '../services/training-fetch';
 import { pickerCatalog, routinesForDate } from '../utils/training-schedule';
@@ -32,6 +32,8 @@ import {
   toExerciseInput,
 } from '../utils/exercise-prefill';
 import { beatenRecords } from '../utils/records';
+import { removeRow, restDue, toggleDone } from '../utils/supersets';
+import { holdScreenAwake } from '../utils/wake-lock';
 import { WEIGHT_STEP, WEIGHT_UNIT } from '../utils/steppers';
 import { sanitizeInt } from '../../../shared/lib/numeric-input';
 import { formatMMSS, formatDurationLabel } from '../utils/workout-format';
@@ -86,6 +88,8 @@ function rangeDurationSeconds(start: string, end: string): number {
 
 export function NewWorkoutModal({ workout, routines = [], routinesReady = true, routinesUnavailable = false, defaultDate, catalog, onCatalogCreated, onClose, onSave, onUpdate, lastPerformance, records = NO_RECORDS, loadFailures = [], onRetry }: NewWorkoutModalProps) {
   const isEditing = workout !== undefined;
+  const restTimer = useRef<RestTimerHandle>(null);
+  useEffect(() => holdScreenAwake(), []);
   const dayRoutines = useMemo(() => defaultDate ? routinesForDate(routines, defaultDate) : [], [routines, defaultDate]);
   const defaultRoutine = !isEditing && dayRoutines.length === 1 ? dayRoutines[0] : undefined;
   const initialized = useRef(isEditing || routinesReady);
@@ -252,7 +256,14 @@ export function NewWorkoutModal({ workout, routines = [], routinesReady = true, 
 
   const removeDraftExercise = (id: number) => {
     interacted.current = true;
-    setDraftExercises((prev) => prev.filter((ex) => ex.id !== id));
+    setDraftExercises((prev) => removeRow(prev, id));
+  };
+
+  const markSet = (id: number, setIndex: number, done: boolean) => {
+    interacted.current = true;
+    const mark = (row: DraftExercise) => (row.id === id ? toggleDone(row, setIndex, done) : row);
+    if (done && restDue(shownExercises.map(mark), id, setIndex)) restTimer.current?.start();
+    setDraftExercises((prev) => prev.map(mark));
   };
 
   const editExercise = (id: number, edit: (row: DraftExercise, shown: DraftExercise) => DraftExercise) => {
@@ -425,11 +436,12 @@ export function NewWorkoutModal({ workout, routines = [], routinesReady = true, 
           </label>
         )}
 
-        {exerciseViews.map(({ shown: ex, last }) => {
+        {exerciseViews.map(({ shown: ex, last }, position) => {
           const weights = shownSetWeights(ex);
+          const inSuperset = ex.linkedNext || exerciseViews[position - 1]?.shown.linkedNext;
           const beaten = ex.name ? beatenRecords(toExerciseInput(ex), records, catalog) : [];
           return (
-            <div key={ex.id} className={styles.draftExerciseBlock}>
+            <div key={ex.id} className={styles.draftExerciseBlock} data-superset={!isEditing && inSuperset ? true : undefined}>
               <div className={styles.draftExerciseTop}>
                 <ExercisePicker catalog={exerciseCatalog} exerciseId={ex.exerciseId} name={ex.name} onCreated={onCatalogCreated} allowCreate={showAllExercises || pickerRoutines.length === 0}
                   onSelect={exercise => selectExercise(ex.id, exercise)} />
@@ -463,10 +475,11 @@ export function NewWorkoutModal({ workout, routines = [], routinesReady = true, 
                 />
                 <span className={styles.draftInlineLabel}>series</span>
               </div>
-              <div className={styles.setGrid} data-bodyweight={ex.isBodyweight}>
+              <div className={styles.setGrid} data-bodyweight={ex.isBodyweight} data-live={!isEditing}>
                 <span className={styles.draftInlineLabel}>#</span>
                 {!ex.isBodyweight && <span className={styles.setColumnLabel}>Peso ({WEIGHT_UNIT})</span>}
                 <span className={styles.setColumnLabel}>Reps</span>
+                {!isEditing && <span className={styles.setColumnLabel}>Hecha</span>}
                 {ex.reps.map((rep, index) => (
                   <div key={index} className={styles.setRow}>
                     <span className={styles.draftInlineLabel}>{index + 1}</span>
@@ -487,10 +500,31 @@ export function NewWorkoutModal({ workout, routines = [], routinesReady = true, 
                       min={1}
                       onChange={(value) => editExercise(ex.id, (row, visible) => editRep(row, visible, index, value))}
                     />
+                    {!isEditing && (
+                      <label className={styles.setDone}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Serie ${index + 1} hecha`}
+                          checked={ex.done?.[index] ?? false}
+                          onChange={(event) => markSet(ex.id, index, event.target.checked)}
+                        />
+                      </label>
+                    )}
                   </div>
                 ))}
               </div>
               {beaten.length > 0 && <p className={styles.recordFlag} role="status">🏆 Nuevo récord: {beaten.join(', ')}</p>}
+              {!isEditing && position < exerciseViews.length - 1 && (
+                <label className={styles.bodyweightToggle}>
+                  <input
+                    type="checkbox"
+                    className={styles.bodyweightCheckbox}
+                    checked={ex.linkedNext ?? false}
+                    onChange={(event) => editExercise(ex.id, (row) => ({ ...row, linkedNext: event.target.checked }))}
+                  />
+                  Biserie con el siguiente (descanso después de los dos)
+                </label>
+              )}
             </div>
           );
         })}
@@ -510,7 +544,7 @@ export function NewWorkoutModal({ workout, routines = [], routinesReady = true, 
         </label>
 
         <div className={`${uiStyles.modalActions} ${styles.trainingModalActions} ${styles.workoutActions}`}>
-          <RestTimer />
+          <RestTimer ref={restTimer} />
           {saveError && <p role="alert" className={styles.workoutSaveError}>{saveError}</p>}
           <div className={styles.workoutButtons}>
             <ModalCancelButton className={uiStyles.modalCancelButton}>

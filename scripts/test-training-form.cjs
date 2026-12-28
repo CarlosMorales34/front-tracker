@@ -42,6 +42,9 @@ function mount(file, name, props, stubs = {}) {
       cursor++;
       return make();
     },
+    useImperativeHandle(ref, make) {
+      if (ref) ref.current = make();
+    },
     useEffect(run, deps) {
       const index = slot(() => ({}));
       const stored = slots[index];
@@ -247,4 +250,24 @@ test('the end of the rest vibrates and beeps where supported', (t) => {
   restTimer.signalRestDone(audio);
   assert.deepEqual(calls, ['vibrate', 'beep', 'beep', 'beep']);
   assert.doesNotThrow(() => restTimer.signalRestDone(null));
+});
+
+test('in a superset the rest starts after the set is checked in both exercises', (t) => {
+  storage(t);
+  const routine = { id: 'r', name: 'Push', weekday: 1, weekdays: [1], exercises: [
+    { id: 'a', name: 'Press', targetSets: 2, targetReps: 8, suggestedWeight: 20, isBodyweight: false, supersetWithNext: true },
+    { id: 'b', name: 'Curl', targetSets: 2, targetReps: 10, suggestedWeight: 15, isBodyweight: false },
+  ] };
+  const { render } = mount('NewWorkoutModal.tsx', 'NewWorkoutModal', {
+    catalog: [], routines: [routine], routinesReady: true, defaultDate: '2026-12-28', onClose() {}, onSave() {}, onCatalogCreated() {},
+  });
+  const checks = () => findAll(render(), (node) => node.props['aria-label'] === 'Serie 1 hecha');
+  let started = 0;
+  find(render(), (node) => node.type === 'RestTimer').props.ref.current = { start: () => { started += 1; } };
+
+  checks()[0].props.onChange({ target: { checked: true } });
+  assert.equal(started, 0);
+  checks()[1].props.onChange({ target: { checked: true } });
+  assert.equal(started, 1);
+  assert.deepEqual(checks().map((node) => node.props.checked), [true, true]);
 });

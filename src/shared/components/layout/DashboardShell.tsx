@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useState } from 'react';
+import { ActivityTimerProvider } from '../../../features/activities/context/ActivityTimerContext';
 import { ReminderNotifier } from '../../../features/reminders/components/ReminderNotifier';
 import { OfflineIndicator } from '../ui/OfflineIndicator';
 import { BottomTabBar } from './BottomTabBar';
@@ -33,7 +34,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <main className={styles.content}>
         <OfflineIndicator />
         <ReminderNotifier />
-        {children}
+        <ActivityTimerProvider>{children}</ActivityTimerProvider>
       </main>
       <BottomTabBar
         isQuickActionOpen={openMenu === 'quickAction'}

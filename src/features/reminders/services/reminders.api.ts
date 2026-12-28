@@ -1,4 +1,5 @@
 import { apiFetch } from '../../../shared/lib/api-client';
+import type { PaymentPlan } from '../../finance/types/payment-plan.types';
 import { getQueueLength } from '../../../shared/lib/offline/mutation-queue';
 import { buildReminders, previousDay, type Reminder, type ReminderSources } from '../utils/reminders';
 
@@ -33,10 +34,11 @@ export async function loadReminders(accessToken: string, modules: ReminderModule
   // Until queued changes are sent, the server does not know the whole story.
   if (getQueueLength() > 0) return [];
   const yesterday = previousDay(today);
-  const [cards, fixedExpenses, missing] = await Promise.all([
+  const [cards, plan, missing] = await Promise.all([
     modules.hasFinance ? read<NonNullable<ReminderSources['cards']>>('/api/credit-cards', accessToken) : null,
-    modules.hasFinance ? read<NonNullable<ReminderSources['fixedExpenses']>>('/api/expenses/fixed', accessToken) : null,
+    modules.hasFinance ? read<PaymentPlan>('/api/payment-plan', accessToken) : null,
     modules.hasActivities ? isScheduleMissing(accessToken, yesterday) : false,
   ]);
-  return buildReminders({ today, cards, fixedExpenses, missingScheduleDate: missing ? yesterday : null });
+  const payments = plan?.periods?.flatMap((period) => period.items) ?? null;
+  return buildReminders({ today, cards, payments, missingScheduleDate: missing ? yesterday : null });
 }

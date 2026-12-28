@@ -418,3 +418,88 @@
   border-top: 1px solid var(--color-border);
 }
 
+
+.periodSummary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  min-height: 2rem;
+}
+
+.periodFigures {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.6rem 0;
+}
+
+.periodFigures div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.periodFigures dt {
+  color: var(--color-text-secondary);
+}
+
+.periodFigures dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.periodFigures dd[data-negative='true'] {
+  color: var(--color-danger, #d64545);
+}
+
+.paymentRow {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.paymentRow input[type='checkbox'] {
+  width: 1.3rem;
+  height: 1.3rem;
+  accent-color: var(--color-accent);
+}
+
+.paymentRow > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.paymentRow[data-status='overdue'] > div {
+  color: var(--color-danger, #d64545);
+}
+
+.paymentRow[data-status='skipped'] .paymentAmount {
+  text-decoration: line-through;
+}
+
+.paymentAmount {
+  text-align: right;
+}
+
+.paymentAmountInput {
+  width: 6rem;
+  text-align: right;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  padding: 0.3rem 0.4rem;
+}
+
+.paymentSkip {
+  border: none;
+  background: none;
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 2rem;
+}

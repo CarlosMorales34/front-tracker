@@ -25,6 +25,9 @@ interface CategorySectionProps {
   goalViewByActivityId: Map<string, GoalView>;
   canSetGoals: boolean;
   onEditGoal: (activityId: string) => void;
+  // Missing when no stopwatch can be started: another day.
+  onStartTimer?: (activityId: string) => void;
+  runningActivityId?: string;
 }
 
 export interface GoalView {
@@ -51,6 +54,8 @@ export function CategorySection({
   goalViewByActivityId,
   canSetGoals,
   onEditGoal,
+  onStartTimer,
+  runningActivityId,
 }: CategorySectionProps) {
   const totalToday = sumHours(activities.map((activity) => activity.todayHours));
 
@@ -114,6 +119,7 @@ export function CategorySection({
                   goalView={goalViewByActivityId.get(activity.id)}
                   canSetGoal={canSetGoals}
                   onEditGoal={() => onEditGoal(activity.id)}
+                  onStartTimer={onStartTimer && activity.id !== runningActivityId ? () => onStartTimer(activity.id) : undefined}
                 />
               </div>
             ))}
@@ -169,6 +175,7 @@ function ActivityRow({
   goalView,
   canSetGoal,
   onEditGoal,
+  onStartTimer,
 }: {
   activity: Activity;
   canMoveUp: boolean;
@@ -181,6 +188,7 @@ function ActivityRow({
   goalView?: GoalView;
   canSetGoal: boolean;
   onEditGoal: () => void;
+  onStartTimer?: () => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<DraftTime[]>(() => toManualDraft(activity.todayTimes));
@@ -265,6 +273,16 @@ function ActivityRow({
           </div>
         )}
 
+        {onStartTimer && (
+          <button
+            type="button"
+            className={styles.iconOnlyButton}
+            onClick={onStartTimer}
+            aria-label={`Iniciar cronómetro de ${activity.name}`}
+          >
+            ▶
+          </button>
+        )}
         <button
           type="button"
           className={styles.iconOnlyButton}

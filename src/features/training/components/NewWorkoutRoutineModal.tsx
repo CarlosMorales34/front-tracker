@@ -11,6 +11,7 @@ import { ExercisePicker } from './ExercisePicker';
 import { trainingErrorMessage } from '../services/training-fetch';
 import { TRAINING_WEEKDAYS } from '../utils/training-schedule';
 import { sanitizeDecimal, sanitizeInt } from '../../../shared/lib/numeric-input';
+import { removeRow } from '../utils/supersets';
 import styles from './training.module.css';
 
 interface DraftRoutineExercise {
@@ -21,6 +22,7 @@ interface DraftRoutineExercise {
   targetReps: string;
   suggestedWeight: string;
   isBodyweight: boolean;
+  linkedNext?: boolean;
 }
 
 interface NewWorkoutRoutineModalProps {
@@ -57,6 +59,7 @@ function draftFromRoutine(routine: WorkoutRoutine): DraftRoutineExercise[] {
     targetReps: String(ex.targetReps),
     suggestedWeight: ex.suggestedWeight === null ? '' : String(ex.suggestedWeight),
     isBodyweight: ex.isBodyweight,
+    ...(ex.supersetWithNext ? { linkedNext: true } : {}),
   }));
 }
 
@@ -119,7 +122,7 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
 
   const removeDraftExercise = (id: number) => {
     setEditedByButton(true);
-    setDraftExercises((prev) => prev.filter((ex) => ex.id !== id));
+    setDraftExercises((prev) => removeRow(prev, id));
   };
 
   const updateExercise = (id: number, changes: Partial<DraftRoutineExercise>) => {
@@ -152,6 +155,7 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
           targetReps: Number(ex.targetReps) || 1,
           suggestedWeight: ex.suggestedWeight.trim() === '' ? null : Number(ex.suggestedWeight),
           isBodyweight: ex.isBodyweight,
+          supersetWithNext: ex.linkedNext ?? false,
         })),
       });
       clearDraft(DRAFT_KEY);
@@ -206,8 +210,8 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
         }}><option value="" disabled>Elegir distribución o personalizar</option>{ROUTINE_PRESETS.map((preset, index) => <option key={preset.name} value={index}>{preset.name}</option>)}</select></label>}
         <fieldset className={styles.routineWeekdays}><legend>Días habituales</legend>{TRAINING_WEEKDAYS.map(day => <label key={day}><input type="checkbox" checked={weekdays.includes(day)} onChange={() => setWeekdays(days => days.includes(day) ? days.filter(value => value !== day) : [...days, day].sort((a,b) => a-b))} />{WEEKDAY_FULL_LABELS[day]}</label>)}</fieldset>
 
-        {draftExercises.map((ex) => (
-          <div key={ex.id} className={styles.draftExerciseBlock}>
+        {draftExercises.map((ex, position) => (
+          <div key={ex.id} className={styles.draftExerciseBlock} data-superset={ex.linkedNext || draftExercises[position - 1]?.linkedNext ? true : undefined}>
             <div className={styles.draftExerciseTop}>
               <ExercisePicker catalog={catalog} exerciseId={ex.exerciseId} name={ex.name} onCreated={onCatalogCreated}
                 onSelect={exercise => updateExercise(ex.id, { name: exercise.name, exerciseId: exercise.id })} />
@@ -263,6 +267,17 @@ export function NewWorkoutRoutineModal({ routine, catalog, onCatalogCreated, onC
                 </>
               )}
             </div>
+            {position < draftExercises.length - 1 && (
+              <label className={styles.bodyweightToggle}>
+                <input
+                  type="checkbox"
+                  className={styles.bodyweightCheckbox}
+                  checked={ex.linkedNext ?? false}
+                  onChange={(event) => { setEditedByButton(true); updateExercise(ex.id, { linkedNext: event.target.checked }); }}
+                />
+                Biserie con el siguiente
+              </label>
+            )}
           </div>
         ))}
         <button type="button" className={styles.addExerciseButton} onClick={addDraftExercise}>

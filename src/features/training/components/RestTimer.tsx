@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { formatMMSS } from '../utils/workout-format';
 import {
   REST_STEP_SECONDS,
@@ -13,8 +13,13 @@ import {
 } from '../utils/rest-timer';
 import styles from './training.module.css';
 
+export interface RestTimerHandle {
+  // Call from the tap itself: phones only allow sound that starts from one.
+  start: () => void;
+}
+
 // Countdown between sets. Lives only while the workout form is open.
-export function RestTimer() {
+export function RestTimer({ ref }: { ref?: Ref<RestTimerHandle> }) {
   const [seconds, setSeconds] = useState(loadRestSeconds);
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
@@ -55,6 +60,8 @@ export function RestTimer() {
     setEndsAt(current + seconds * 1000);
     setDone(false);
   };
+
+  useImperativeHandle(ref, () => ({ start }));
 
   const running = endsAt !== null;
 

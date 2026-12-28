@@ -2,6 +2,7 @@
 
 import { TrashIcon } from '../../../shared/components/icons/icons';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
+import { scheduleLabel } from '../../finance/utils/payment-plan';
 import { FixedMonthlyExpense, UpdateFixedExpenseInput } from '../types/expenses.types';
 import styles from './expenses.module.css';
 
@@ -26,23 +27,25 @@ export function FixedExpenseRow({ expense, onSave, onDelete }: FixedExpenseRowPr
             if (value && value !== expense.name) onSave({ name: value });
           }}
         />
-        <span className={styles.dayOfMonthWrap}>
-          Día
-          <input
-            className={styles.dayOfMonthInput}
-            type="number"
-            min={1}
-            max={31}
-            step={1}
-            defaultValue={expense.dayOfMonth ?? ''}
-            onBlur={(event) => {
-              const value = Number(event.target.value);
-              if (Number.isInteger(value) && value >= 1 && value <= 31 && value !== expense.dayOfMonth) {
-                onSave({ dayOfMonth: value });
-              }
-            }}
-          />
-        </span>
+        {(expense.frequency ?? 'monthly') === 'monthly' && (
+          <span className={styles.dayOfMonthWrap}>
+            Día
+            <input
+              className={styles.dayOfMonthInput}
+              type="number"
+              min={1}
+              max={31}
+              step={1}
+              defaultValue={expense.dayOfMonth ?? ''}
+              onBlur={(event) => {
+                const value = Number(event.target.value);
+                if (Number.isInteger(value) && value >= 1 && value <= 31 && value !== expense.dayOfMonth) {
+                  onSave({ dayOfMonth: value });
+                }
+              }}
+            />
+          </span>
+        )}
         <input
           className={uiStyles.editableRowAmount}
           type="number"
@@ -67,6 +70,16 @@ export function FixedExpenseRow({ expense, onSave, onDelete }: FixedExpenseRowPr
           if (value !== (expense.description ?? '')) onSave({ description: value || null });
         }}
       />
+      {expense.chargeMode && (
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={() => onSave({ chargeMode: expense.chargeMode === 'auto' ? 'manual' : 'auto' })}
+          aria-label={`Cambiar cómo se paga ${expense.name}`}
+        >
+          {scheduleLabel(expense.frequency, expense.chargeMode)} · cambiar
+        </button>
+      )}
     </div>
   );
 }

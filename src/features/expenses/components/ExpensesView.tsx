@@ -13,6 +13,8 @@ import {
   DailyExpense,
   ExpenseCategory,
   ExpenseCategoryList,
+  CreateFixedMonthlyExpenseInput,
+  ExpenseConcept,
   ExpensesSummary,
   FixedMonthlyExpense,
   UpdateFixedExpenseInput,
@@ -42,13 +44,15 @@ export function ExpensesView() {
   const [isFixedModalOpen, setFixedModalOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [categoryList, setCategoryList] = useState<ExpenseCategoryList>(NO_CATEGORIES);
+  const [concepts, setConcepts] = useState<ExpenseConcept[]>([]);
   const [isCategoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [chartMonth, setChartMonth] = useState(getTodayIso().slice(0, 7));
   const [chartsVersion, setChartsVersion] = useState(0);
   const { notice, save } = useSave();
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
+  // A silent reload keeps the screen, and an open window with its focus.
+  const load = useCallback(async (silent?: boolean) => {
+    if (silent !== true) setIsLoading(true);
     setLoadError(false);
     try {
       const [daily, fixed, expensesSummary, categories] = await Promise.all([
@@ -90,20 +94,25 @@ export function ExpensesView() {
   }, []);
 
   const todayTotal = dailyExpenses.reduce((sum, item) => sum + item.amount, 0);
-  const fixedTotal = fixedExpenses.reduce((sum, item) => sum + item.amount, 0);
 
-  const handleCreateDaily = async (name: string, amount: number, categoryId: string | null) => {
+  // Loaded when the window opens, so the newest expense is already in the list.
+  useEffect(() => {
+    if (!isDailyModalOpen || !accessToken) return;
+    expensesApi.listRecentConcepts(accessToken).then(setConcepts).catch(() => setConcepts([]));
+  }, [isDailyModalOpen, accessToken, dailyExpenses.length]);
+
+  const handleCreateDaily = async (name: string, amount: number, categoryId: string | null, keepOpen: boolean) => {
     const queued = await save(async () => {
       const created = await expensesApi.createDaily(name, amount, dateIso, accessToken, categoryId);
       setDailyExpenses((prev) => [...prev, created]);
     });
-    setDailyModalOpen(false);
-    if (!queued) load();
+    if (!keepOpen) setDailyModalOpen(false);
+    if (!queued) load(keepOpen);
   };
 
-  const handleCreateFixed = async (name: string, amount: number, dayOfMonth: number, description: string | null) => {
+  const handleCreateFixed = async (input: CreateFixedMonthlyExpenseInput) => {
     const queued = await save(async () => {
-      const created = await expensesApi.createFixed(name, amount, dayOfMonth, description, accessToken);
+      const created = await expensesApi.createFixed(input, accessToken);
       setFixedExpenses((prev) => [...prev, created]);
     });
     setFixedModalOpen(false);
@@ -150,7 +159,7 @@ export function ExpensesView() {
   if (loadError) {
     return (
       <div className={uiStyles.page}>
-        <LoadError onRetry={load} />
+        <LoadError onRetry={() => void load()} />
       </div>
     );
   }
@@ -281,7 +290,7 @@ export function ExpensesView() {
           <div>
             <span className={uiStyles.sectionLabel}>
               Gastos programados del mes · {currencySymbol}
-              {fixedTotal.toLocaleString('es-MX')}
+              {summary.fixedTotal.toLocaleString('es-MX')}
             </span>
             <p className={uiStyles.cardNote} style={{ marginTop: '0.2rem' }}>
               Seguros, coach, suscripciones — pagos fijos separados del gasto variable
@@ -322,6 +331,7 @@ export function ExpensesView() {
           title="Nuevo gasto de hoy"
           currencySymbol={currencySymbol}
           categories={categoryList.categories}
+          concepts={concepts}
           onClose={() => setDailyModalOpen(false)}
           onCreate={handleCreateDaily}
         />

@@ -1,4 +1,5 @@
 import { apiFetch } from '../../../shared/lib/api-client';
+import type { ActivityTimer } from '../utils/timer';
 import type {
   Category,
   Activity,
@@ -128,6 +129,27 @@ export const activitiesApi = {
   // Reemplaza los turnos manuales de esa actividad para el día (los
   // reflejados de una rutina vinculada no se tocan acá). Devuelve el total
   // del día ya recalculado y el detalle completo (manuales + de rutina).
+  // Never queued offline: the stopwatch on screen must be the one on the server.
+  getTimer: (accessToken?: string | null): Promise<{ available: boolean; timer: ActivityTimer | null }> =>
+    apiFetch('/api/activity-timer', { headers: authHeaders(accessToken) }, { offlineCache: false }),
+
+  startTimer: (timer: ActivityTimer, accessToken?: string | null): Promise<ActivityTimer> =>
+    apiFetch<ActivityTimer>(
+      '/api/activity-timer',
+      { method: 'POST', body: JSON.stringify(timer), headers: authHeaders(accessToken) },
+      { queueOffline: false },
+    ),
+
+  stopTimer: (end: { date: string; time: string }, accessToken?: string | null): Promise<void> =>
+    apiFetch<void>(
+      '/api/activity-timer/stop',
+      { method: 'POST', body: JSON.stringify(end), headers: authHeaders(accessToken) },
+      { queueOffline: false },
+    ),
+
+  cancelTimer: (accessToken?: string | null): Promise<void> =>
+    apiFetch<void>('/api/activity-timer', { method: 'DELETE', headers: authHeaders(accessToken) }, { queueOffline: false }),
+
   putActivityLog: async (
     id: string,
     dateIso: string,

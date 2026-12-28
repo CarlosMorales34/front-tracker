@@ -1,3 +1,4 @@
+import type { PaymentPlan } from '../types/payment-plan.types';
 import { apiFetch } from '../../../shared/lib/api-client';
 import {
   CreateDebtPaymentInput,
@@ -123,6 +124,31 @@ export const financeApi = {
 
   getOutlook: (accessToken?: string | null): Promise<FinanceOutlook> =>
     apiFetch<FinanceOutlook>('/api/finance/outlook', { headers: authHeaders(accessToken) }),
+
+  getPaymentPlan: (accessToken?: string | null): Promise<PaymentPlan> =>
+    apiFetch<PaymentPlan>('/api/payment-plan', { headers: authHeaders(accessToken) }),
+
+  // Never queued offline: they move the wallet and the screen must show the result.
+  payScheduled: (input: { expenseId: string; date: string; skip?: boolean }, accessToken?: string | null): Promise<void> =>
+    apiFetch<void>(
+      '/api/payment-plan/payments',
+      { method: 'POST', body: JSON.stringify(input), headers: authHeaders(accessToken) },
+      { queueOffline: false },
+    ),
+
+  correctScheduledPayment: (input: { expenseId: string; date: string; amount: number }, accessToken?: string | null): Promise<void> =>
+    apiFetch<void>(
+      '/api/payment-plan/payments',
+      { method: 'PATCH', body: JSON.stringify(input), headers: authHeaders(accessToken) },
+      { queueOffline: false },
+    ),
+
+  undoScheduledPayment: (input: { expenseId: string; date: string }, accessToken?: string | null): Promise<void> =>
+    apiFetch<void>(
+      '/api/payment-plan/payments/undo',
+      { method: 'POST', body: JSON.stringify(input), headers: authHeaders(accessToken) },
+      { queueOffline: false },
+    ),
 
   // Safe to repeat: the server counts each occurrence once.
   confirmExpectedIncome: (seriesKey: string, date: string, accessToken?: string | null): Promise<{ alreadyConfirmed: boolean }> =>

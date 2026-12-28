@@ -26,6 +26,10 @@ export interface DraftExercise {
   typed?: string[];
   // Loaded from a saved workout or a restored draft: never prefilled.
   fixed?: boolean;
+  // Live session only: sets already done. Never sent to the API.
+  done?: boolean[];
+  // Superset with the next row.
+  linkedNext?: boolean;
 }
 
 type ExerciseRef = { exerciseId?: string | null; name: string };
@@ -60,6 +64,7 @@ export function rowsFromRoutine(routine: WorkoutRoutine): DraftExercise[] {
     isBodyweight: ex.isBodyweight,
     sets: String(ex.targetSets),
     reps: Array.from({ length: ex.targetSets }, () => String(ex.targetReps)),
+    ...(ex.supersetWithNext ? { linkedNext: true } : {}),
   }));
 }
 

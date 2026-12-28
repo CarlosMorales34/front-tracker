@@ -82,6 +82,8 @@ export interface WorkoutRoutineExercise {
   targetReps: number;
   suggestedWeight: number | null;
   isBodyweight: boolean;
+  // Missing only in responses cached before supersets.
+  supersetWithNext?: boolean;
 }
 
 export interface WorkoutRoutine {
@@ -99,6 +101,7 @@ export interface WorkoutRoutineExerciseInput {
   targetReps: number;
   suggestedWeight: number | null;
   isBodyweight: boolean;
+  supersetWithNext?: boolean;
 }
 
 export interface WorkoutRoutineInput {

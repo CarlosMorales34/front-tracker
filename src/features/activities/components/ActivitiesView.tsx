@@ -33,6 +33,7 @@ import { ActivitiesHeader } from './ActivitiesHeader';
 import styles from './activities.module.css';
 import { ActivityGoalModal } from './ActivityGoalModal';
 import { CategoryDistributionCard } from './CategoryDistributionCard';
+import { useActivityTimer } from '../context/ActivityTimerContext';
 import { CategorySection, GoalView } from './CategorySection';
 import { DailyFeedbackSection } from './DailyFeedbackSection';
 import { DailyProductivityCard } from './DailyProductivityCard';
@@ -199,6 +200,17 @@ export function ActivitiesView() {
   const [hoursVersion, setHoursVersion] = useState(0);
   const [goalLogsReload, setGoalLogsReload] = useState(0);
   const goalLogsRequest = useRef(0);
+
+  // The stopwatch lives in the shell; hours it saves reload this screen.
+  const { available: hasStopwatch, timer: runningTimer, savedVersion, start: startTimer } = useActivityTimer();
+  const seenTimerVersion = useRef(savedVersion);
+  useEffect(() => {
+    if (seenTimerVersion.current === savedVersion) return;
+    seenTimerVersion.current = savedVersion;
+    setDayReload((count) => count + 1);
+    setHoursVersion((count) => count + 1);
+    setGoalLogsReload((count) => count + 1);
+  }, [savedVersion]);
 
   const loadDay = useCallback(async () => {
     if (!accessToken) return;
@@ -787,6 +799,8 @@ export function ActivitiesView() {
                 goalViewByActivityId={goalViewByActivityId}
                 canSetGoals={canSetGoals}
                 onEditGoal={setGoalActivityId}
+                onStartTimer={hasStopwatch && dayData.dateIso === todayIso ? startTimer : undefined}
+                runningActivityId={runningTimer?.activityId}
               />
             ))
           )}

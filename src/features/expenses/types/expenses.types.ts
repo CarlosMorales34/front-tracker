@@ -1,3 +1,5 @@
+import type { ChargeMode, ExpenseFrequency } from '../../finance/types/payment-plan.types';
+
 export interface DailyExpense {
   id: string;
   name: string;
@@ -40,13 +42,23 @@ export interface FixedMonthlyExpense {
   amount: number;
   dayOfMonth: number | null;
   description: string | null;
+  // Missing in responses cached before the payment planner.
+  frequency?: ExpenseFrequency;
+  startDate?: string | null;
+  endDate?: string | null;
+  chargeMode?: ChargeMode;
 }
 
 export interface CreateFixedMonthlyExpenseInput {
   name: string;
   amount: number;
-  dayOfMonth: number;
   description?: string | null;
+  frequency: ExpenseFrequency;
+  startDate: string;
+  endDate?: string | null;
+  // Ends after this many payments, instead of on a date.
+  occurrences?: number;
+  chargeMode: ChargeMode;
 }
 
 export interface UpdateExpenseAmountInput {
@@ -59,6 +71,7 @@ export interface UpdateFixedExpenseInput {
   amount?: number;
   dayOfMonth?: number | null;
   description?: string | null;
+  chargeMode?: ChargeMode;
 }
 
 // Resumen agregado (mes actual) que arma el backend -- ingresos del mes
@@ -71,4 +84,10 @@ export interface ExpensesSummary {
   sobrante: number;
   weekTotal: number;
   currency: 'MXN' | 'USD';
+}
+
+export interface ExpenseConcept {
+  name: string;
+  amount: number;
+  categoryId: string | null;
 }

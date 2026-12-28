@@ -481,6 +481,35 @@
   grid-template-columns: 1.25rem minmax(0, 12rem);
 }
 
+.setGrid[data-live='true'] {
+  grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1fr) 2.5rem;
+}
+
+.setGrid[data-live='true'][data-bodyweight='true'] {
+  grid-template-columns: 1.25rem minmax(0, 12rem) 2.5rem;
+}
+
+/* A large target: it is tapped between sets. */
+.setDone {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.setDone input {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--color-accent);
+}
+
+/* Exercises of one superset share a side line. */
+.draftExerciseBlock[data-superset] {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 0.6rem;
+}
+
 /* The row's cells belong to the parent grid. */
 .setRow {
   display: contents;

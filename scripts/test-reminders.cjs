@@ -31,7 +31,7 @@ const { deliverNotifications, setNotificationsEnabled, areNotificationsEnabled }
 );
 const { enqueueMutation, setQueueSession, discardMutation } = require('../src/shared/lib/offline/mutation-queue.ts');
 
-const empty = { today: '2026-12-28', cards: [], fixedExpenses: [], missingScheduleDate: null };
+const empty = { today: '2026-12-28', cards: [], payments: [], missingScheduleDate: null };
 const card = (extra) => ({ id: 'c1', name: 'Azul', dueDay: 15, cutOffDay: null, amountOwed: 100, ...extra });
 
 test('card cut-off and due dates are reminded from 3 days before, including today and across a year', () => {
@@ -52,16 +52,14 @@ test('a card reminder that cannot be computed is silent', () => {
   for (const dueDay of [null, undefined, 0, 32, 1.5]) {
     assert.deepEqual(buildReminders({ ...empty, cards: [card({ dueDay, cutOffDay: dueDay })] }), [], `day ${dueDay}`);
   }
-  assert.deepEqual(buildReminders({ ...empty, cards: null, fixedExpenses: null }), []);
+  assert.deepEqual(buildReminders({ ...empty, cards: null, payments: null }), []);
 });
 
-test('fixed expenses are reminded when due, and only those with a day', () => {
-  const fixedExpenses = [
-    { id: 'f1', name: 'Renta', dayOfMonth: 29 },
-    { id: 'f2', name: 'Sin día', dayOfMonth: null },
-    { id: 'f3', name: 'Lejos', dayOfMonth: 15 },
-  ];
-  assert.deepEqual(buildReminders({ ...empty, fixedExpenses }), [
+const payment = (extra) => ({ type: 'scheduled', id: 'f1', name: 'Renta', date: '2026-12-29', status: 'pending', mode: 'auto', ...extra });
+
+test('scheduled payments are reminded from 3 days before', () => {
+  const payments = [payment({}), payment({ id: 'f3', name: 'Lejos', date: '2027-01-15' })];
+  assert.deepEqual(buildReminders({ ...empty, payments }), [
     {
       id: 'fixed:f1:2026-12-29',
       kind: 'fixed_expense',
@@ -70,6 +68,18 @@ test('fixed expenses are reminded when due, and only those with a day', () => {
       href: '/gastos',
     },
   ]);
+});
+
+test('a manual payment is reminded until it is marked or skipped, also when overdue', () => {
+  const details = (extra) =>
+    buildReminders({ ...empty, payments: [payment({ mode: 'manual', date: '2026-12-28', ...extra })] }).map((r) => r.detail);
+
+  assert.deepEqual(details({}), ['Vence hoy']);
+  assert.deepEqual(details({ status: 'overdue', date: '2026-11-02' }), ['Pago vencido']);
+  assert.deepEqual(details({ status: 'paid' }), []);
+  assert.deepEqual(details({ status: 'skipped' }), []);
+  assert.deepEqual(details({ type: 'credit_card' }), []);
+  assert.deepEqual(details({ mode: 'auto', status: 'paid' }), ['Cobro de hoy']);
 });
 
 test('a missing schedule for yesterday is reminded', () => {
@@ -102,7 +112,7 @@ const LOGS = '/api/activity-logs?from=2026-12-27&to=2026-12-27';
 const all = { hasActivities: true, hasFinance: true, hasHealth: true };
 const data = {
   '/api/credit-cards': [card({ dueDay: 29 })],
-  '/api/expenses/fixed': [],
+  '/api/payment-plan': { periods: [] },
   [ROUTINES]: [{ id: 'r1', times: [] }],
   [LOGS]: [],
   '/api/activities': [],
