@@ -71,6 +71,9 @@ export interface UpdateFixedExpenseInput {
   amount?: number;
   dayOfMonth?: number | null;
   description?: string | null;
+  frequency?: ExpenseFrequency;
+  startDate?: string | null;
+  endDate?: string | null;
   chargeMode?: ChargeMode;
 }
 

@@ -473,6 +473,19 @@
   flex-direction: column;
 }
 
+.paymentName {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0.2rem 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
 .paymentRow[data-status='overdue'] > div {
   color: var(--color-danger, #d64545);
 }

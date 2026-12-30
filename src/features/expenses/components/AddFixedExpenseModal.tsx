@@ -5,40 +5,60 @@ import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 import { getTodayIso } from '../../../shared/lib/week';
 import type { ChargeMode, ExpenseFrequency } from '../../finance/types/payment-plan.types';
-import { FREQUENCY_LABELS } from '../../finance/utils/payment-plan';
-import { CreateFixedMonthlyExpenseInput } from '../types/expenses.types';
+import { expenseChanges, FREQUENCY_LABELS } from '../../finance/utils/payment-plan';
+import { CreateFixedMonthlyExpenseInput, FixedMonthlyExpense, UpdateFixedExpenseInput } from '../types/expenses.types';
 
 type Ends = 'never' | 'date' | 'count';
 
-interface AddFixedExpenseModalProps {
-  currencySymbol: string;
-  onClose: () => void;
-  onCreate: (input: CreateFixedMonthlyExpenseInput) => Promise<void> | void;
-}
+type AddFixedExpenseModalProps = { currencySymbol: string; onClose: () => void } & (
+  | { expense?: undefined; onCreate: (input: CreateFixedMonthlyExpenseInput) => Promise<void> | void }
+  | { expense: FixedMonthlyExpense; onSave: (changes: UpdateFixedExpenseInput) => Promise<void> | void }
+);
 
 // A scheduled expense: how often, from which date, and whether the app
-// discounts it alone or waits for it to be marked as paid.
-export function AddFixedExpenseModal({ currencySymbol, onClose, onCreate }: AddFixedExpenseModalProps) {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [frequency, setFrequency] = useState<ExpenseFrequency>('monthly');
-  const [startDate, setStartDate] = useState(getTodayIso);
-  const [ends, setEnds] = useState<Ends>('never');
-  const [endDate, setEndDate] = useState('');
+// discounts it alone or waits for it to be marked as paid. Given an expense,
+// it edits that one.
+export function AddFixedExpenseModal(props: AddFixedExpenseModalProps) {
+  const { currencySymbol, onClose, expense } = props;
+  const [name, setName] = useState(expense?.name ?? '');
+  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
+  const [frequency, setFrequency] = useState<ExpenseFrequency>(expense ? (expense.frequency ?? 'monthly') : 'monthly');
+  const [startDate, setStartDate] = useState(() => expense?.startDate ?? getTodayIso());
+  const [dayOfMonth, setDayOfMonth] = useState(expense?.dayOfMonth ? String(expense.dayOfMonth) : '');
+  const [ends, setEnds] = useState<Ends>(expense?.endDate ? 'date' : 'never');
+  const [endDate, setEndDate] = useState(expense?.endDate ?? '');
   const [occurrences, setOccurrences] = useState('');
-  const [chargeMode, setChargeMode] = useState<ChargeMode>('manual');
-  const [description, setDescription] = useState('');
+  const [chargeMode, setChargeMode] = useState<ChargeMode>(expense ? (expense.chargeMode ?? 'auto') : 'manual');
+  const [description, setDescription] = useState(expense?.description ?? '');
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setSaving] = useState(false);
+
+  // An edited monthly expense keeps its first month and changes only its day.
+  const byDay = !!expense && frequency === 'monthly' && (expense.frequency ?? 'monthly') === 'monthly';
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const parsedAmount = Number(amount);
-    if (isSaving || !name.trim() || !(parsedAmount > 0) || !startDate) return;
+    if (isSaving || !name.trim() || !(parsedAmount > 0) || (!byDay && !startDate)) return;
     setSaving(true);
     setError(null);
     try {
-      await onCreate({
+      if (props.expense) {
+        await props.onSave(
+          expenseChanges(props.expense, {
+            name,
+            amount: parsedAmount,
+            description,
+            frequency,
+            startDate,
+            dayOfMonth: dayOfMonth ? Number(dayOfMonth) : null,
+            endDate: ends === 'date' ? endDate || null : null,
+            chargeMode,
+          }),
+        );
+        return;
+      }
+      await props.onCreate({
         name: name.trim(),
         amount: parsedAmount,
         frequency,
@@ -56,7 +76,7 @@ export function AddFixedExpenseModal({ currencySymbol, onClose, onCreate }: AddF
   };
 
   return (
-    <Modal title="Nuevo gasto programado" onClose={onClose}>
+    <Modal title={expense ? 'Editar gasto programado' : 'Nuevo gasto programado'} onClose={onClose}>
       <form onSubmit={handleSubmit} className={styles.modalForm}>
         <label className={styles.modalLabel}>
           Concepto
@@ -91,17 +111,32 @@ export function AddFixedExpenseModal({ currencySymbol, onClose, onCreate }: AddF
             ))}
           </select>
         </label>
-        <label className={styles.modalLabel}>
-          {frequency === 'once' ? 'Fecha de pago' : 'Primer pago'}
-          <input className={styles.modalInput} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
+        {byDay ? (
+          <label className={styles.modalLabel}>
+            Día de cobro
+            <input
+              className={styles.modalInput}
+              type="number"
+              min={1}
+              max={31}
+              step={1}
+              value={dayOfMonth}
+              onChange={(event) => setDayOfMonth(event.target.value)}
+            />
+          </label>
+        ) : (
+          <label className={styles.modalLabel}>
+            {frequency === 'once' ? 'Fecha de pago' : 'Primer pago'}
+            <input className={styles.modalInput} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          </label>
+        )}
         {frequency !== 'once' && (
           <label className={styles.modalLabel}>
             Termina
             <select className={styles.modalInput} value={ends} onChange={(event) => setEnds(event.target.value as Ends)}>
               <option value="never">Sin fecha final</option>
               <option value="date">En una fecha</option>
-              <option value="count">Después de varios pagos</option>
+              {!expense && <option value="count">Después de varios pagos</option>}
             </select>
           </label>
         )}
@@ -111,7 +146,7 @@ export function AddFixedExpenseModal({ currencySymbol, onClose, onCreate }: AddF
             <input
               className={styles.modalInput}
               type="date"
-              min={startDate}
+              min={byDay ? undefined : startDate}
               value={endDate}
               onChange={(event) => setEndDate(event.target.value)}
               required
@@ -155,7 +190,7 @@ export function AddFixedExpenseModal({ currencySymbol, onClose, onCreate }: AddF
             Cancelar
           </ModalCancelButton>
           <button type="submit" className={styles.modalPrimaryButton} disabled={isSaving}>
-            Agregar
+            {expense ? 'Guardar' : 'Agregar'}
           </button>
         </div>
       </form>

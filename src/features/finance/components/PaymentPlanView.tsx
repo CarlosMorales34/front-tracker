@@ -7,7 +7,11 @@ import { Spinner } from '../../../shared/components/ui/Spinner';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { AddFixedExpenseModal } from '../../expenses/components/AddFixedExpenseModal';
 import { expensesApi } from '../../expenses/services/expenses.api';
-import { CreateFixedMonthlyExpenseInput } from '../../expenses/types/expenses.types';
+import {
+  CreateFixedMonthlyExpenseInput,
+  FixedMonthlyExpense,
+  UpdateFixedExpenseInput,
+} from '../../expenses/types/expenses.types';
 import { financeApi } from '../services/finance.api';
 import { PaymentPeriod, PaymentPlan, PlannedPayment } from '../types/payment-plan.types';
 import { formatMoney } from '../utils/outlook';
@@ -24,6 +28,7 @@ export function PaymentPlanView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isAdding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<FixedMonthlyExpense | null>(null);
 
   const load = useCallback(async () => {
     if (!accessToken) return;
@@ -78,6 +83,20 @@ export function PaymentPlanView() {
     await load();
   };
 
+  // The plan only carries dates and amounts: the form needs the whole expense.
+  const openEditor = (item: PlannedPayment) =>
+    run(async () => {
+      const found = (await expensesApi.listFixed(accessToken)).find((expense) => expense.id === item.id);
+      if (!found) throw new Error('Este pago ya no existe.');
+      setEditing(found);
+    });
+
+  const update = async (changes: UpdateFixedExpenseInput) => {
+    if (editing && Object.keys(changes).length > 0) await expensesApi.updateFixed(editing.id, changes, accessToken);
+    setEditing(null);
+    await load();
+  };
+
   const symbol = plan?.currency === 'USD' ? 'US$' : '$';
 
   return (
@@ -120,6 +139,7 @@ export function PaymentPlanView() {
               busy={busy}
               onToggle={toggle}
               onSkip={skip}
+              onEdit={openEditor}
               onCorrect={(item, amount) =>
                 run(() => financeApi.correctScheduledPayment({ ...occurrence(item), amount }, accessToken))
               }
@@ -132,6 +152,9 @@ export function PaymentPlanView() {
       )}
 
       {isAdding && <AddFixedExpenseModal currencySymbol={symbol} onClose={() => setAdding(false)} onCreate={create} />}
+      {editing && (
+        <AddFixedExpenseModal expense={editing} currencySymbol={symbol} onClose={() => setEditing(null)} onSave={update} />
+      )}
     </div>
   );
 }
@@ -145,10 +168,11 @@ interface PeriodCardProps {
   busy: boolean;
   onToggle: (item: PlannedPayment) => void;
   onSkip: (item: PlannedPayment) => void;
+  onEdit: (item: PlannedPayment) => void;
   onCorrect: (item: PlannedPayment, amount: number) => void;
 }
 
-function PeriodCard({ period, symbol, wallet, open, canEdit, busy, onToggle, onSkip, onCorrect }: PeriodCardProps) {
+function PeriodCard({ period, symbol, wallet, open, canEdit, busy, onToggle, onSkip, onEdit, onCorrect }: PeriodCardProps) {
   const money = (value: number) => formatMoney(value, symbol);
   const inWallet = period.kind === 'current' ? walletAfterPending(wallet, period.pending) : null;
 
@@ -190,7 +214,19 @@ function PeriodCard({ period, symbol, wallet, open, canEdit, busy, onToggle, onS
               <span />
             )}
             <div>
-              <span>{item.name}</span>
+              {item.type === 'scheduled' && canEdit ? (
+                <button
+                  type="button"
+                  className={styles.paymentName}
+                  aria-label={`Editar ${item.name}`}
+                  disabled={busy}
+                  onClick={() => onEdit(item)}
+                >
+                  {item.name}
+                </button>
+              ) : (
+                <span>{item.name}</span>
+              )}
               <span className={uiStyles.cardNote}>
                 {shortDate(item.date)}
                 {item.status === 'overdue' && ' · Vencido'}

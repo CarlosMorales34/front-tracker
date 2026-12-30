@@ -1,4 +1,5 @@
 // Words and sums of the payment plan screen.
+import type { FixedMonthlyExpense, UpdateFixedExpenseInput } from '../../expenses/types/expenses.types';
 import type { ChargeMode, ExpenseFrequency, PaymentPeriod, PaymentPlan } from '../types/payment-plan.types';
 
 export const FREQUENCY_LABELS: Record<ExpenseFrequency, string> = {
@@ -43,3 +44,41 @@ export function nextPayments(plan: Pick<PaymentPlan, 'periods'>) {
 
 export const walletAfterPending = (wallet: number | null, pending: number): number | null =>
   wallet === null ? null : (Math.round(wallet * 100) - Math.round(pending * 100)) / 100;
+
+export interface ExpenseForm {
+  name: string;
+  amount: number;
+  description: string;
+  frequency: ExpenseFrequency;
+  startDate: string | null;
+  dayOfMonth: number | null;
+  endDate: string | null;
+  chargeMode: ChargeMode;
+}
+
+// What an edit has to send: only the fields that differ.
+export function expenseChanges(expense: FixedMonthlyExpense, form: ExpenseForm): UpdateFixedExpenseInput {
+  const changes: UpdateFixedExpenseInput = {};
+  const name = form.name.trim();
+  const description = form.description.trim() || null;
+  const frequency = expense.frequency ?? 'monthly';
+
+  if (name !== expense.name) changes.name = name;
+  if (form.amount !== Number(expense.amount)) changes.amount = form.amount;
+  if (description !== (expense.description ?? null)) changes.description = description;
+  if (form.chargeMode !== (expense.chargeMode ?? 'auto')) changes.chargeMode = form.chargeMode;
+
+  const repeatsDifferently = form.frequency !== frequency;
+  if (repeatsDifferently) changes.frequency = form.frequency;
+
+  // A monthly one moves by its day: its first date cannot move once something is paid.
+  if (!repeatsDifferently && frequency === 'monthly') {
+    if (form.dayOfMonth !== null && form.dayOfMonth !== expense.dayOfMonth) changes.dayOfMonth = form.dayOfMonth;
+  } else if (form.startDate && (repeatsDifferently || form.startDate !== expense.startDate)) {
+    changes.startDate = form.startDate;
+  }
+
+  const endDate = form.frequency === 'once' ? null : form.endDate;
+  if (endDate !== (expense.endDate ?? null)) changes.endDate = endDate;
+  return changes;
+}

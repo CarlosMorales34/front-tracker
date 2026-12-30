@@ -13,7 +13,7 @@ registerHooks({
   },
 });
 
-const { periodTitle, nextPayments, walletAfterPending, scheduleLabel } = require('../src/features/finance/utils/payment-plan.ts');
+const { periodTitle, nextPayments, walletAfterPending, scheduleLabel, expenseChanges } = require('../src/features/finance/utils/payment-plan.ts');
 
 const period = (kind, from, items = [], pending = 0) => ({ kind, from, to: from, items, pending });
 const item = (status) => ({ status });
@@ -41,4 +41,44 @@ test('what stays in the wallet is only known with a balance', () => {
 test('a schedule is described by frequency and who marks it', () => {
   assert.equal(scheduleLabel('biweekly', 'manual'), 'Cada 14 días · Lo marco yo');
   assert.equal(scheduleLabel(undefined, undefined), 'Cada mes · Automático');
+});
+
+const rent = {
+  id: 'rent', name: 'Rent', amount: 1500, dayOfMonth: 10, description: null,
+  frequency: 'monthly', startDate: '2026-10-10', endDate: null, chargeMode: 'manual',
+};
+const asForm = (expense) => ({
+  name: expense.name, amount: expense.amount, description: expense.description ?? '',
+  frequency: expense.frequency, startDate: expense.startDate, dayOfMonth: expense.dayOfMonth,
+  endDate: expense.endDate, chargeMode: expense.chargeMode,
+});
+
+test('saving an untouched payment changes nothing', () => {
+  assert.deepEqual(expenseChanges(rent, asForm(rent)), {});
+});
+
+test('only the edited fields are sent', () => {
+  const edited = { ...asForm(rent), name: ' Rent and water ', amount: 1650.5, description: ' Flat ', chargeMode: 'auto', endDate: '2027-06-10' };
+  assert.deepEqual(expenseChanges(rent, edited), {
+    name: 'Rent and water', amount: 1650.5, description: 'Flat', chargeMode: 'auto', endDate: '2027-06-10',
+  });
+});
+
+// Moving the first date of a paid expense is refused; its day is not.
+test('a monthly payment moves by its day, never by its first date', () => {
+  assert.deepEqual(expenseChanges(rent, { ...asForm(rent), dayOfMonth: 20 }), { dayOfMonth: 20 });
+});
+
+test('changing how often it repeats always says from which date', () => {
+  assert.deepEqual(expenseChanges(rent, { ...asForm(rent), frequency: 'biweekly' }), {
+    frequency: 'biweekly', startDate: '2026-10-10',
+  });
+});
+
+test('other frequencies move by their date, and a single payment has no end', () => {
+  const insurance = { ...rent, frequency: 'yearly', dayOfMonth: null, endDate: '2029-01-01' };
+  assert.deepEqual(expenseChanges(insurance, { ...asForm(insurance), startDate: '2027-02-01' }), { startDate: '2027-02-01' });
+  assert.deepEqual(expenseChanges(insurance, { ...asForm(insurance), frequency: 'once' }), {
+    frequency: 'once', startDate: '2026-10-10', endDate: null,
+  });
 });
