@@ -82,3 +82,14 @@ test('other frequencies move by their date, and a single payment has no end', ()
     frequency: 'once', startDate: '2026-10-10', endDate: null,
   });
 });
+
+test('a form that cannot be saved says why', () => {
+  const { expenseFormProblem } = require('../src/features/finance/utils/payment-plan.ts');
+  const form = { name: 'Renta', amount: 100, needsStartDate: true, startDate: '2027-01-10' };
+
+  assert.equal(expenseFormProblem(form), null);
+  assert.match(expenseFormProblem({ ...form, name: '  ' }), /concepto/);
+  assert.match(expenseFormProblem({ ...form, amount: 0 }), /monto/);
+  assert.match(expenseFormProblem({ ...form, startDate: '' }), /fecha/);
+  assert.equal(expenseFormProblem({ ...form, needsStartDate: false, startDate: '' }), null);
+});

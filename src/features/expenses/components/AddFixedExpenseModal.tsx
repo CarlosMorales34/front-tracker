@@ -5,7 +5,7 @@ import { Modal, ModalCancelButton } from '../../../shared/components/ui/Modal';
 import styles from '../../../shared/components/ui/ui.module.css';
 import { getTodayIso } from '../../../shared/lib/week';
 import type { ChargeMode, ExpenseFrequency } from '../../finance/types/payment-plan.types';
-import { expenseChanges, FREQUENCY_LABELS } from '../../finance/utils/payment-plan';
+import { expenseChanges, expenseFormProblem, FREQUENCY_LABELS } from '../../finance/utils/payment-plan';
 import { CreateFixedMonthlyExpenseInput, FixedMonthlyExpense, UpdateFixedExpenseInput } from '../types/expenses.types';
 
 type Ends = 'never' | 'date' | 'count';
@@ -39,9 +39,11 @@ export function AddFixedExpenseModal(props: AddFixedExpenseModalProps) {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const parsedAmount = Number(amount);
-    if (isSaving || !name.trim() || !(parsedAmount > 0) || (!byDay && !startDate)) return;
+    if (isSaving) return;
+    const problem = expenseFormProblem({ name, amount: parsedAmount, needsStartDate: !byDay, startDate });
+    setError(problem);
+    if (problem) return;
     setSaving(true);
-    setError(null);
     try {
       if (props.expense) {
         await props.onSave(
@@ -184,8 +186,9 @@ export function AddFixedExpenseModal(props: AddFixedExpenseModalProps) {
             placeholder="Ej. Línea con AT&T, plan de 500 min"
           />
         </label>
-        {error && <p role="alert">{error}</p>}
         <div className={styles.modalActions}>
+          {/* Inside the pinned footer: at the end of the form it stays out of sight on a phone. */}
+          {error && <p role="alert" className={styles.modalError}>{error}</p>}
           <ModalCancelButton className={styles.modalCancelButton}>
             Cancelar
           </ModalCancelButton>

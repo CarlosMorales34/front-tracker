@@ -82,3 +82,16 @@ export function expenseChanges(expense: FixedMonthlyExpense, form: ExpenseForm):
   if (endDate !== (expense.endDate ?? null)) changes.endDate = endDate;
   return changes;
 }
+
+// Why the form cannot be saved yet, or null when it can.
+export function expenseFormProblem(form: {
+  name: string;
+  amount: number;
+  needsStartDate: boolean;
+  startDate: string;
+}): string | null {
+  if (!form.name.trim()) return 'Escribe el concepto.';
+  if (!(form.amount > 0)) return 'El monto debe ser mayor a 0.';
+  if (form.needsStartDate && !form.startDate) return 'Indica la fecha del pago.';
+  return null;
+}
