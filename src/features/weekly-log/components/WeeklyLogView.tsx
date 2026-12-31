@@ -6,6 +6,7 @@ import { CaretDownIcon } from '../../../shared/components/icons/icons';
 import { useConfirm } from '../../../shared/components/ui/ConfirmProvider';
 import uiStyles from '../../../shared/components/ui/ui.module.css';
 import { OfflineQueuedError } from '../../../shared/lib/api-client';
+import { getCurrentWeekYear } from '../../../shared/lib/week';
 import { weeklyLogApi } from '../services/weekly-log.api';
 import { AnnualCounter, AnnualProductivitySummary, WeekDetail, WeeklyTrend } from '../types/weekly-log.types';
 import { formatPercent } from '../utils/format';
@@ -17,7 +18,7 @@ import { WeekDetailModal } from './WeekDetailModal';
 import { WeekHeatmap } from './WeekHeatmap';
 import { WeeksList } from './WeeksList';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = getCurrentWeekYear();
 const YEARS = [CURRENT_YEAR - 1, CURRENT_YEAR, CURRENT_YEAR + 1];
 
 export function WeeklyLogView() {
