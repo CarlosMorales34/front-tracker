@@ -29,6 +29,7 @@ const { loadReminders } = require('../src/features/reminders/services/reminders.
 const { deliverNotifications, setNotificationsEnabled, areNotificationsEnabled } = require(
   '../src/features/reminders/services/notifications.ts'
 );
+const { dismissReminder, pendingReminders } = require('../src/features/reminders/services/dismissed.ts');
 const { enqueueMutation, setQueueSession, discardMutation } = require('../src/shared/lib/offline/mutation-queue.ts');
 
 const empty = { today: '2026-12-28', cards: [], payments: [], missingScheduleDate: null };
@@ -190,4 +191,21 @@ test('without storage nothing is notified, since once a day cannot be kept', asy
   const shown = [];
   await deliverNotifications('u9', [{ id: 'a' }], '2026-12-28', async (r) => void shown.push(r.id));
   assert.deepEqual(shown, []);
+});
+
+test('only a manual payment still unpaid can be paid from its reminder', () => {
+  const [manual, automatic] = buildReminders({
+    ...empty,
+    currency: 'MXN',
+    payments: [payment({ mode: 'manual', amount: 500 }), payment({ id: 'f2', amount: 90 })],
+  });
+  assert.deepEqual(manual.payment, { expenseId: 'f1', date: '2026-12-29', amount: 500, currency: 'MXN' });
+  assert.equal(automatic.payment, undefined);
+});
+
+test('a reminder marked as done stays hidden for that user only', () => {
+  const reminders = [{ id: 'card-due:c1:2026-12-29' }, { id: 'card-due:c1:2027-01-29' }];
+  dismissReminder('done-user', reminders[0].id);
+  assert.deepEqual(pendingReminders('done-user', reminders), [reminders[1]], 'next month is a new one');
+  assert.deepEqual(pendingReminders('someone-else', reminders), reminders);
 });

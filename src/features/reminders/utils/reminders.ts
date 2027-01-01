@@ -10,6 +10,8 @@ export interface Reminder {
   title: string;
   detail: string;
   href: string;
+  // Present when the reminder is about a payment that can be marked as paid.
+  payment?: { expenseId: string; date: string; amount: number; currency: string | null };
 }
 
 export interface ReminderSources {
@@ -19,8 +21,10 @@ export interface ReminderSources {
   // Scheduled payments of the payment plan, which knows frequencies and what
   // was already marked.
   payments:
-    | Pick<PlannedPayment, 'type' | 'id' | 'name' | 'date' | 'status' | 'mode'>[]
+    | Pick<PlannedPayment, 'type' | 'id' | 'name' | 'date' | 'status' | 'mode' | 'amount'>[]
     | null;
+  // Currency of the payments.
+  currency?: string | null;
   // The day known to have nothing logged, or null.
   missingScheduleDate: string | null;
 }
@@ -44,7 +48,7 @@ function upcoming(day: number | null | undefined, today: string): { date: string
 
 const when = (days: number) => (days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`);
 
-export function buildReminders({ today, cards, payments, missingScheduleDate }: ReminderSources): Reminder[] {
+export function buildReminders({ today, cards, payments, currency, missingScheduleDate }: ReminderSources): Reminder[] {
   const reminders: Reminder[] = [];
   for (const card of cards ?? []) {
     const cutOff = upcoming(card.cutOffDay, today);
@@ -90,6 +94,9 @@ export function buildReminders({ today, cards, payments, missingScheduleDate }: 
       title: `Gasto fijo: ${payment.name}`,
       detail: overdue ? 'Pago vencido' : upcomingDetail,
       href: manual ? '/finanzas/pagos' : '/gastos',
+      ...(manual && payment.status !== 'paid'
+        ? { payment: { expenseId: payment.id, date: payment.date, amount: payment.amount, currency: currency ?? null } }
+        : {}),
     });
   }
   if (missingScheduleDate) {

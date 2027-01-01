@@ -1,6 +1,6 @@
 // Words and sums of the payment plan screen.
 import type { FixedMonthlyExpense, UpdateFixedExpenseInput } from '../../expenses/types/expenses.types';
-import type { ChargeMode, ExpenseFrequency, PaymentPeriod, PaymentPlan } from '../types/payment-plan.types';
+import type { ChargeMode, ExpenseFrequency, PaymentPeriod, PaymentPlan, PlannedPayment } from '../types/payment-plan.types';
 
 export const FREQUENCY_LABELS: Record<ExpenseFrequency, string> = {
   once: 'Una sola vez',
@@ -21,14 +21,24 @@ export const shortDate = (dateIso: string) =>
   new Date(`${dateIso}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 
 export function periodTitle(period: Pick<PaymentPeriod, 'kind' | 'from'>): string {
-  if (period.kind === 'current') return 'Antes del próximo cobro';
+  if (period.kind === 'current') return 'Pagos actuales';
   if (period.kind === 'paycheck') return `Cobro del ${shortDate(period.from)}`;
   const month = new Date(`${period.from}T00:00:00`).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
   return month.charAt(0).toUpperCase() + month.slice(1);
 }
 
-const unpaid = (period: PaymentPeriod) =>
-  period.items.filter((item) => item.status === 'pending' || item.status === 'overdue');
+export const periodRange = (period: Pick<PaymentPeriod, 'from' | 'to'>) =>
+  `Del ${shortDate(period.from)} al ${shortDate(period.to)}`;
+
+const isOpen = (item: Pick<PlannedPayment, 'status'>) => item.status === 'pending' || item.status === 'overdue';
+
+// What is still to be paid apart from what was already paid or skipped.
+export const splitSettled = <T extends Pick<PlannedPayment, 'status'>>(items: T[]) => ({
+  open: items.filter(isOpen),
+  settled: items.filter((item) => !isOpen(item)),
+});
+
+const unpaid = (period: PaymentPeriod) => splitSettled(period.items).open;
 
 export function nextPayments(plan: Pick<PaymentPlan, 'periods'>) {
   const current = plan.periods.find((period) => period.kind === 'current');

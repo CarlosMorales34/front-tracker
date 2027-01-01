@@ -15,7 +15,7 @@ import {
 import { financeApi } from '../services/finance.api';
 import { PaymentPeriod, PaymentPlan, PlannedPayment } from '../types/payment-plan.types';
 import { formatMoney } from '../utils/outlook';
-import { periodTitle, shortDate, walletAfterPending } from '../utils/payment-plan';
+import { periodRange, periodTitle, shortDate, splitSettled, walletAfterPending } from '../utils/payment-plan';
 import { FinanceTabs } from './FinanceTabs';
 import { LoadError } from './LoadError';
 import styles from './finance.module.css';
@@ -176,6 +176,77 @@ function PeriodCard({ period, symbol, wallet, open, canEdit, busy, onToggle, onS
   const money = (value: number) => formatMoney(value, symbol);
   const inWallet = period.kind === 'current' ? walletAfterPending(wallet, period.pending) : null;
 
+  const { open: pendingItems, settled } = splitSettled(period.items);
+
+  const row = (item: PlannedPayment) => {
+    const done = item.status === 'paid' || item.status === 'skipped';
+    // An automatic charge that already happened would be charged again.
+    const locked = item.mode === 'auto' && item.status === 'paid';
+    return (
+      <div key={`${item.id}-${item.date}`} className={styles.paymentRow} data-status={item.status}>
+        {item.type === 'scheduled' && canEdit ? (
+          <input
+            type="checkbox"
+            aria-label={`${item.name} del ${shortDate(item.date)} pagado`}
+            checked={done}
+            disabled={busy || locked}
+            onChange={() => onToggle(item)}
+          />
+        ) : (
+          <span />
+        )}
+        <div>
+          {item.type === 'scheduled' && canEdit ? (
+            <button
+              type="button"
+              className={styles.paymentName}
+              aria-label={`Editar ${item.name}`}
+              disabled={busy}
+              onClick={() => onEdit(item)}
+            >
+              {item.name}
+            </button>
+          ) : (
+            <span>{item.name}</span>
+          )}
+          <span className={uiStyles.cardNote}>
+            {shortDate(item.date)}
+            {item.status === 'overdue' && ' · Vencido'}
+            {item.status === 'paid' && ' · Pagado'}
+            {item.status === 'skipped' && ' · Omitido'}
+            {item.mode === 'auto' && ' · Automático'}
+            {item.type === 'credit_card' && ' · Tarjeta, se marca en Patrimonio'}
+          </span>
+        </div>
+        {item.status === 'paid' && canEdit && item.mode !== 'auto' ? (
+          // Tapping the amount corrects what was really paid.
+          <input
+            key={item.amount}
+            className={styles.paymentAmountInput}
+            type="number"
+            step="0.01"
+            defaultValue={item.amount}
+            aria-label={`Monto pagado de ${item.name}`}
+            disabled={busy}
+            onBlur={(event) => {
+              const amount = Number(event.target.value);
+              if (amount > 0 && amount !== item.amount) onCorrect(item, amount);
+            }}
+          />
+        ) : (
+          <span className={styles.paymentAmount}>{money(item.amount)}</span>
+        )}
+        {!done && item.type === 'scheduled' && canEdit ? (
+          <button type="button" className={styles.paymentSkip} disabled={busy} onClick={() => onSkip(item)}>
+            Omitir
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
+    );
+  };
+
   return (
     <details className={uiStyles.card} open={open}>
       <summary className={styles.periodSummary}>
@@ -195,75 +266,16 @@ function PeriodCard({ period, symbol, wallet, open, canEdit, busy, onToggle, onS
         )}
       </dl>
 
+      <p className={uiStyles.cardNote}>{periodRange(period)}</p>
       {period.items.length === 0 && <p className={uiStyles.cardNote}>Sin pagos en este período.</p>}
-      {period.items.map((item) => {
-        const settled = item.status === 'paid' || item.status === 'skipped';
-        // An automatic charge that already happened would be charged again.
-        const locked = item.mode === 'auto' && item.status === 'paid';
-        return (
-          <div key={`${item.id}-${item.date}`} className={styles.paymentRow} data-status={item.status}>
-            {item.type === 'scheduled' && canEdit ? (
-              <input
-                type="checkbox"
-                aria-label={`${item.name} del ${shortDate(item.date)} pagado`}
-                checked={settled}
-                disabled={busy || locked}
-                onChange={() => onToggle(item)}
-              />
-            ) : (
-              <span />
-            )}
-            <div>
-              {item.type === 'scheduled' && canEdit ? (
-                <button
-                  type="button"
-                  className={styles.paymentName}
-                  aria-label={`Editar ${item.name}`}
-                  disabled={busy}
-                  onClick={() => onEdit(item)}
-                >
-                  {item.name}
-                </button>
-              ) : (
-                <span>{item.name}</span>
-              )}
-              <span className={uiStyles.cardNote}>
-                {shortDate(item.date)}
-                {item.status === 'overdue' && ' · Vencido'}
-                {item.status === 'paid' && ' · Pagado'}
-                {item.status === 'skipped' && ' · Omitido'}
-                {item.mode === 'auto' && ' · Automático'}
-                {item.type === 'credit_card' && ' · Tarjeta, se marca en Patrimonio'}
-              </span>
-            </div>
-            {item.status === 'paid' && canEdit && item.mode !== 'auto' ? (
-              // Tapping the amount corrects what was really paid.
-              <input
-                key={item.amount}
-                className={styles.paymentAmountInput}
-                type="number"
-                step="0.01"
-                defaultValue={item.amount}
-                aria-label={`Monto pagado de ${item.name}`}
-                disabled={busy}
-                onBlur={(event) => {
-                  const amount = Number(event.target.value);
-                  if (amount > 0 && amount !== item.amount) onCorrect(item, amount);
-                }}
-              />
-            ) : (
-              <span className={styles.paymentAmount}>{money(item.amount)}</span>
-            )}
-            {!settled && item.type === 'scheduled' && canEdit ? (
-              <button type="button" className={styles.paymentSkip} disabled={busy} onClick={() => onSkip(item)}>
-                Omitir
-              </button>
-            ) : (
-              <span />
-            )}
-          </div>
-        );
-      })}
+      {period.items.length > 0 && pendingItems.length === 0 && <p className={uiStyles.cardNote}>Nada pendiente en este período.</p>}
+      {pendingItems.map(row)}
+      {settled.length > 0 && (
+        <details className={styles.settledPayments}>
+          <summary>Ya pagados u omitidos ({settled.length})</summary>
+          {settled.map(row)}
+        </details>
+      )}
     </details>
   );
 }

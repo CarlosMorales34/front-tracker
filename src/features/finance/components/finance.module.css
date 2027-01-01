@@ -83,6 +83,13 @@
   cursor: pointer;
 }
 
+.settledPayments summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--color-text-secondary);
+}
+
 /* --- Resumen: flujo semanal + presupuesto mensual --- */
 
 .flowRow {

@@ -13,13 +13,13 @@ registerHooks({
   },
 });
 
-const { periodTitle, nextPayments, walletAfterPending, scheduleLabel, expenseChanges } = require('../src/features/finance/utils/payment-plan.ts');
+const { periodTitle, periodRange, splitSettled, nextPayments, walletAfterPending, scheduleLabel, expenseChanges } = require('../src/features/finance/utils/payment-plan.ts');
 
 const period = (kind, from, items = [], pending = 0) => ({ kind, from, to: from, items, pending });
 const item = (status) => ({ status });
 
 test('each period says which money pays it', () => {
-  assert.equal(periodTitle(period('current', '2026-12-10')), 'Antes del próximo cobro');
+  assert.equal(periodTitle(period('current', '2026-12-10')), 'Pagos actuales');
   assert.match(periodTitle(period('paycheck', '2026-12-15')), /^Cobro del 15 /);
   assert.match(periodTitle(period('month', '2027-01-01')), /^Enero/);
 });
@@ -92,4 +92,15 @@ test('a form that cannot be saved says why', () => {
   assert.match(expenseFormProblem({ ...form, amount: 0 }), /monto/);
   assert.match(expenseFormProblem({ ...form, startDate: '' }), /fecha/);
   assert.equal(expenseFormProblem({ ...form, needsStartDate: false, startDate: '' }), null);
+});
+
+test('a period says which days it covers', () => {
+  assert.match(periodRange({ from: '2026-12-15', to: '2026-12-30' }), /^Del 15 .+ al 30 /);
+});
+
+test('what is still to be paid is apart from what is already settled', () => {
+  const items = [item('paid'), item('pending'), item('skipped'), item('overdue')];
+  const { open, settled } = splitSettled(items);
+  assert.deepEqual(open.map((i) => i.status), ['pending', 'overdue']);
+  assert.deepEqual(settled.map((i) => i.status), ['paid', 'skipped']);
 });

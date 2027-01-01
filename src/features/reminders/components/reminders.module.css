@@ -29,8 +29,16 @@
   list-style: none;
 }
 
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 /* Wraps on a narrow phone: the detail drops under the name. */
 .item {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -50,4 +58,24 @@
 
 .detail {
   color: var(--color-text-secondary);
+}
+
+.done {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-accent);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.error {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  color: var(--color-danger);
 }

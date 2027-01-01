@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '../../auth/context/AuthContext';
 import { getTodayIso } from '../../../shared/lib/week';
 import { areNotificationsEnabled, deliverNotifications, notificationsSupported } from '../services/notifications';
+import { pendingReminders } from '../services/dismissed';
 import { loadReminders, type ReminderModules } from '../services/reminders.api';
 
 const CHECK_EVERY_MS = 30 * 60 * 1000;
@@ -15,7 +16,7 @@ export async function notifyDueReminders(accessToken: string, userId: string, mo
   if (!notificationsSupported() || Notification.permission !== 'granted' || !areNotificationsEnabled(userId)) return;
   lastCheck = { userId, at: Date.now() };
   const today = getTodayIso();
-  await deliverNotifications(userId, await loadReminders(accessToken, modules, today), today);
+  await deliverNotifications(userId, pendingReminders(userId, await loadReminders(accessToken, modules, today)), today);
 }
 
 export function ReminderNotifier() {

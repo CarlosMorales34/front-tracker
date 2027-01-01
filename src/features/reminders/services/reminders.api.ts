@@ -40,5 +40,7 @@ export async function loadReminders(accessToken: string, modules: ReminderModule
     modules.hasActivities ? isScheduleMissing(accessToken, yesterday) : false,
   ]);
   const payments = plan?.periods?.flatMap((period) => period.items) ?? null;
-  return buildReminders({ today, cards, payments, missingScheduleDate: missing ? yesterday : null });
+  const reminders = buildReminders({ today, cards, payments, currency: plan?.currency, missingScheduleDate: missing ? yesterday : null });
+  // Without the schedules migration nothing can be marked as paid.
+  return plan?.canEdit === false ? reminders.map(({ payment: _payment, ...reminder }) => reminder) : reminders;
 }
