@@ -1,8 +1,6 @@
 import type { PaymentPlan } from '../types/payment-plan.types';
 import { apiFetch } from '../../../shared/lib/api-client';
 import {
-  CreateDebtPaymentInput,
-  DebtPayment,
   FinanceAdjustment,
   FinanceAnnualIncome,
   FinanceOutlook,
@@ -61,13 +59,6 @@ export const financeApi = {
 
   deleteEntry: (id: string, accessToken?: string | null): Promise<void> =>
     apiFetch<void>(`/api/finance/entries/${id}`, { method: 'DELETE', headers: authHeaders(accessToken) }),
-
-  addDebtPayment: (input: CreateDebtPaymentInput, accessToken?: string | null): Promise<DebtPayment> =>
-    apiFetch<DebtPayment>('/api/finance/debt-payments', {
-      method: 'POST',
-      body: JSON.stringify(input),
-      headers: authHeaders(accessToken),
-    }),
 
   addSavings: (weekStartDate: string, amount: number, accessToken?: string | null): Promise<SavingsEntry> =>
     apiFetch<SavingsEntry>('/api/finance/savings', {

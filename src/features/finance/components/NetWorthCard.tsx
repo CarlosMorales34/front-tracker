@@ -6,9 +6,8 @@ interface NetWorthCardProps {
   currencySymbol: string;
 }
 
-// Patrimonio neto = liquidez - deuda. A propósito NUNCA suma crédito
-// disponible (ver CapitalSection -- el crédito es capacidad de
-// endeudarte, no capital propio).
+// The net worth is the liquidity. Available credit is not added (it is room to
+// borrow, not own money) and debts are only tracked, not subtracted.
 export function NetWorthCard({ netWorth, currencySymbol }: NetWorthCardProps) {
   return (
     <div className={styles.netWorthCard}>

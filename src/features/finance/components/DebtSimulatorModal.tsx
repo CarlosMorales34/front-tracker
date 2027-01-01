@@ -11,16 +11,18 @@ interface DebtSimulatorModalProps {
   currencySymbol: string;
   // 0 = no debt captured; the field starts empty.
   initialBalance: number;
+  initialRate?: number | null;
+  initialPayment?: number | null;
   onClose: () => void;
 }
 
 // Blank is "not captured", never zero.
 const figure = (value: string) => (value.trim() === '' ? NaN : Number(value));
 
-export function DebtSimulatorModal({ currencySymbol, initialBalance, onClose }: DebtSimulatorModalProps) {
+export function DebtSimulatorModal({ currencySymbol, initialBalance, initialRate, initialPayment, onClose }: DebtSimulatorModalProps) {
   const [balance, setBalance] = useState(initialBalance > 0 ? String(initialBalance) : '');
-  const [annualRate, setAnnualRate] = useState('');
-  const [payment, setPayment] = useState('');
+  const [annualRate, setAnnualRate] = useState(initialRate != null ? String(initialRate) : '');
+  const [payment, setPayment] = useState(initialPayment != null ? String(initialPayment) : '');
   const [extra, setExtra] = useState('');
 
   const input = { balance: figure(balance), annualRate: figure(annualRate), monthlyPayment: figure(payment) };

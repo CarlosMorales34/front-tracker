@@ -18,9 +18,8 @@ import {
   UpdateCreditCardInput,
 } from '../types/finance.types';
 import { formatMoney } from '../utils/outlook';
-import { AddDebtPaymentModal } from './AddDebtPaymentModal';
 import { CapitalSection } from './CapitalSection';
-import { DebtSimulatorModal } from './DebtSimulatorModal';
+import { DebtsSection } from './DebtsSection';
 import { FinanceTabs } from './FinanceTabs';
 import { NetWorthCard } from './NetWorthCard';
 import { ReconcileWalletModal } from './ReconcileWalletModal';
@@ -35,11 +34,8 @@ export function PatrimonioView() {
   const [creditCards, setCreditCards] = useState<CreditCard[]>([]);
   const [installments, setInstallments] = useState<CardInstallmentList | null>(null);
   const [cardError, setCardError] = useState<string | null>(null);
-  const [isSimulatorOpen, setSimulatorOpen] = useState(false);
   const [isReconcileOpen, setReconcileOpen] = useState(false);
-  const [isDebtPaymentOpen, setDebtPaymentOpen] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [debtError, setDebtError] = useState<string | null>(null);
   const { notice, save } = useSave();
 
   const load = useCallback(async () => {
@@ -67,23 +63,6 @@ export function PatrimonioView() {
     const queued = await save(() => financeApi.reconcileWallet(countedBalance, reason, accessToken));
     setReconcileOpen(false);
     if (!queued) load();
-  };
-
-  const handleAddDebtPayment = async (amount: number, interestAmount: number) => {
-    const queued = await save(() =>
-      financeApi.addDebtPayment({ weekStartDate: getCurrentWeekStartIso(), amount, interestAmount }, accessToken),
-    );
-    setDebtPaymentOpen(false);
-    if (!queued) load();
-  };
-
-  const handleSaveDebtTotal = async (debtTotal: number) => {
-    setDebtError(null);
-    try {
-      if (!(await save(() => financeApi.updateSettings({ debtTotal }, accessToken)))) load();
-    } catch (err) {
-      setDebtError(err instanceof Error ? err.message : 'No se pudo guardar la deuda.');
-    }
   };
 
   // A rejected change is shown and the figures reloaded.
@@ -211,70 +190,7 @@ export function PatrimonioView() {
         </p>
       )}
 
-      <div>
-        <div className={uiStyles.sectionHeader}>
-          <span className={uiStyles.sectionLabel}>Deudas</span>
-          <span className={styles.linkGroup}>
-            <button type="button" className={styles.linkButton} onClick={() => setSimulatorOpen(true)}>
-              Simular pagos
-            </button>
-            <button type="button" className={styles.linkButton} onClick={() => setDebtPaymentOpen(true)}>
-              Registrar abono
-            </button>
-          </span>
-        </div>
-        <div className={uiStyles.card}>
-          <div className={styles.assetRow}>
-            <div>
-              <p className={styles.assetName}>Deuda restante</p>
-              {summary.weekAbono > 0 && (
-                <p className={uiStyles.cardNote}>
-                  Abono de esta semana: {currencySymbol}
-                  {summary.weekAbono.toLocaleString('es-MX')}
-                </p>
-              )}
-            </div>
-            <span className={styles.assetAmount}>
-              {/* Sin deuda capturada (o ya cubierta) no se pinta como $0. */}
-              {summary.debtRemaining > 0 ? `${currencySymbol}${summary.debtRemaining.toLocaleString('es-MX')}` : 'Sin deuda capturada'}
-            </span>
-          </div>
-          {summary.debtRemaining <= 0 && summary.debtPaid > 0 && (
-            <p className={uiStyles.cardNote}>
-              Hay abonos registrados y ningún saldo pendiente: ya cubriste la deuda capturada o todavía no capturas cuánto debes.
-            </p>
-          )}
-          <div className={styles.debtRow}>
-            <label className={styles.debtRowLabel} htmlFor="debt-total">
-              Deuda total actual
-            </label>
-            <input
-              key={summary.debtRemaining}
-              id="debt-total"
-              className={styles.debtInput}
-              type="number"
-              step="0.01"
-              min="0"
-              defaultValue={summary.debtRemaining > 0 ? summary.debtRemaining : ''}
-              placeholder="Capturar"
-              onBlur={(event) => {
-                const value = Number(event.target.value);
-                if (event.target.value !== '' && Number.isFinite(value) && value >= 0 && value !== summary.debtRemaining) {
-                  handleSaveDebtTotal(value);
-                }
-              }}
-            />
-          </div>
-          {debtError && (
-            <p className={uiStyles.cardNote} style={{ color: 'var(--color-danger)' }}>
-              {debtError}
-            </p>
-          )}
-        </div>
-        <p className={uiStyles.cardNote}>
-          Captura lo que debes hoy. Cada abono baja la liquidez y, con su parte de capital, la deuda, que nunca queda por debajo de cero.
-        </p>
-      </div>
+      <DebtsSection currencySymbol={currencySymbol} accessToken={accessToken} />
 
       {isReconcileOpen && (
         <ReconcileWalletModal
@@ -282,20 +198,6 @@ export function PatrimonioView() {
           currencySymbol={currencySymbol}
           onClose={() => setReconcileOpen(false)}
           onReconcile={handleReconcile}
-        />
-      )}
-      {isSimulatorOpen && (
-        <DebtSimulatorModal
-          currencySymbol={currencySymbol}
-          initialBalance={summary.debtRemaining}
-          onClose={() => setSimulatorOpen(false)}
-        />
-      )}
-      {isDebtPaymentOpen && (
-        <AddDebtPaymentModal
-          currencySymbol={currencySymbol}
-          onClose={() => setDebtPaymentOpen(false)}
-          onCreate={handleAddDebtPayment}
         />
       )}
     </div>

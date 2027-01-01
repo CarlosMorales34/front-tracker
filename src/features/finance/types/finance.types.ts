@@ -132,19 +132,6 @@ export interface UpdateCreditCardInput {
   reason?: string | null;
 }
 
-export interface DebtPayment {
-  id: string;
-  weekStartDate: string;
-  amount: number;
-  interestAmount: number;
-}
-
-export interface CreateDebtPaymentInput {
-  weekStartDate: string;
-  amount: number;
-  interestAmount?: number;
-}
-
 // finance_savings_log -- ya no se escribe desde la UI (Ahorro pasa a ser
 // calculado, ver SavingsSummary), se deja el tipo por compatibilidad con el
 // endpoint que sigue existiendo.

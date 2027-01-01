@@ -439,6 +439,19 @@
   color: var(--color-danger);
 }
 
+.modalDeleteLink {
+  margin-right: auto;
+  min-height: 46px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .modalPrimaryButton {
   min-height: 46px;
   padding: 0.75rem 1.75rem;
